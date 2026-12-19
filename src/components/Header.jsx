@@ -1,23 +1,49 @@
+import { useEffect, useState } from 'react'
 import { useBag } from '../lib/bag'
-import { Link } from '../lib/router'
+import { Link, navigate } from '../lib/router'
 import { BagIcon, SearchIcon } from './Icons'
 
 const LINKS = [
-  ['/', 'Home'],
-  ['/shop', 'Shop'],
-  ['/shop?c=tint', 'Tints'],
+  ['/shop', 'Shop all'],
+  ['/shop?c=lips', 'Lips'],
   ['/shop?c=soap', 'Soaps'],
-  ['/#story', 'Our story'],
+  ['/shop?c=hair', 'Hair'],
+  ['/shop?c=bath', 'Face & bath'],
+  ['/shop?c=perfume', 'Perfume'],
+  ['/shop?c=home', 'Home care'],
 ]
 
-export function Header({ path, search, onBag }) {
+// On the shop page the search box is already there, so put the cursor in it.
+function search(event) {
+  event.preventDefault()
+  const box = document.getElementById('search')
+  if (!box) return navigate('/shop?search=1')
+  box.scrollIntoView({ block: 'center', behavior: 'instant' })
+  box.focus()
+}
+
+// The header lies on the satin at the top of a page, and turns white once the page moves.
+function useOver(path) {
+  const [top, setTop] = useState(true)
+  useEffect(() => {
+    const look = () => setTop(window.scrollY < 12)
+    look()
+    window.addEventListener('scroll', look, { passive: true })
+    return () => window.removeEventListener('scroll', look)
+  }, [path])
+  return top && (path === '/' || path === '/shop')
+}
+
+export function Header({ path, search: query, onBag }) {
   const { count } = useBag()
-  const here = path + search
+  const over = useOver(path)
+  const category = new URLSearchParams(query).get('c')
+  const here = path === '/shop' && category ? `${path}?c=${category}` : path
   return (
-    <header className="header">
+    <header className={over ? 'header is-over' : 'header'}>
       <div className="wrap header-row">
-        <Link className="brand" to="/">
-          <img src="/img/brand/logo-gold-96.webp" width="40" height="40" alt="" />
+        <Link className="brand" to="/" aria-label="JiaJan home">
+          <img src={`/img/brand/logo-${over ? 'white' : 'gold'}-96.webp`} width="48" height="48" alt="" />
           <span>JiaJan</span>
         </Link>
         <nav className="header-nav" aria-label="Main">
@@ -26,10 +52,10 @@ export function Header({ path, search, onBag }) {
           ))}
         </nav>
         <div className="header-actions">
-          <Link className="icon-btn" to="/shop?search=1" aria-label="Search products">
+          <a className="icon-btn" href="/shop?search=1" onClick={search} aria-label="Search products">
             <SearchIcon />
-          </Link>
-          <button type="button" data-bag className="icon-btn" onClick={onBag} aria-label={`Open bag, ${count} items`}>
+          </a>
+          <button type="button" data-bag className="icon-btn" onClick={onBag} aria-label={`Open bag, ${count} ${count === 1 ? 'item' : 'items'}`}>
             <BagIcon />
             {count > 0 && <span className="badge" key={count}>{count}</span>}
           </button>

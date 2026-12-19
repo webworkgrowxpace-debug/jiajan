@@ -3,7 +3,7 @@ import hooks from 'eslint-plugin-react-hooks'
 import globals from 'globals'
 
 export default [
-  { ignores: ['dist', 'legacy'] },
+  { ignores: ['dist', 'legacy', '.taste-skill'] },
   js.configs.recommended,
   {
     files: ['**/*.{js,jsx}'],

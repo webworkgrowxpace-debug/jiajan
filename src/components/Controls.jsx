@@ -1,6 +1,7 @@
-import { useBag } from '../lib/bag'
+import { useEffect, useRef } from 'react'
+import { MAX, useBag } from '../lib/bag'
 import { flyToBag } from '../lib/fly'
-import { fullName, priceQuestion } from '../lib/order'
+import { fullName, priceQuestion, rupees } from '../lib/order'
 import { MinusIcon, PlusIcon } from './Icons'
 
 export function Stepper({ sku, label }) {
@@ -12,44 +13,45 @@ export function Stepper({ sku, label }) {
         <MinusIcon />
       </button>
       <output aria-live="polite">{qty}</output>
-      <button type="button" onClick={() => setQty(sku, qty + 1)} aria-label={`One more ${label}`}>
+      <button type="button" data-more disabled={qty >= MAX} onClick={() => setQty(sku, qty + 1)} aria-label={`One more ${label}`}>
         <PlusIcon />
       </button>
     </div>
   )
 }
 
+// "Add to bag" turns into a quantity stepper, and back. Keyboard focus moves with it.
 export function AddControl({ product, variant }) {
   const { qtyOf, add } = useBag()
+  const ref = useRef(null)
+  const acted = useRef(false)
+  const inBag = qtyOf(variant.sku) > 0
   const label = `${fullName(product)} ${variant.weight}`
-  if (qtyOf(variant.sku) > 0) return <Stepper sku={variant.sku} label={label} />
+
+  useEffect(() => {
+    if (!acted.current) return
+    acted.current = false
+    ref.current.querySelector(inBag ? '[data-more]' : 'button').focus({ preventScroll: true })
+  }, [inBag])
+
   return (
-    <button type="button" className="btn btn-add" onClick={(e) => { flyToBag(e.currentTarget); add(variant.sku) }} aria-label={`Add to bag: ${label}`}>
-      Add to bag
-    </button>
+    <div className="add" ref={ref} onClickCapture={() => { acted.current = true }}>
+      {inBag ? (
+        <Stepper sku={variant.sku} label={label} />
+      ) : (
+        <button type="button" className="btn btn-add" onClick={(e) => { flyToBag(e.currentTarget); add(variant.sku) }} aria-label={`Add to bag: ${label}`}>
+          Add to bag
+        </button>
+      )}
+    </div>
   )
 }
 
 export function Price({ product, variant }) {
-  if (variant.price !== null) return `₹${variant.price}`
+  if (variant.price !== null) return rupees(variant.price)
   return (
     <a className="ask" href={priceQuestion(product, variant)} target="_blank" rel="noreferrer">
       Ask the price
     </a>
-  )
-}
-
-export function Photo({ photo, alt, sizes, eager = false }) {
-  return (
-    <img
-      src={photo.src}
-      srcSet={`${photo.small} ${Math.round(photo.width / 2)}w, ${photo.src} ${photo.width}w`}
-      sizes={sizes}
-      width={photo.width}
-      height={photo.height}
-      alt={alt}
-      loading={eager ? 'eager' : 'lazy'}
-      decoding="async"
-    />
   )
 }

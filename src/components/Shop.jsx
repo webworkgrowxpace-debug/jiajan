@@ -1,14 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
-import { PRODUCTS } from '../data/catalog'
+import { PRODUCTS, RANGES, photoFirst } from '../data/catalog'
+import { lowest } from '../lib/order'
 import { navigate } from '../lib/router'
-import { lowest, ProductCard } from './ProductCard'
+import { ProductCard } from './ProductCard'
 import { SearchIcon } from './Icons'
-
-const CATEGORIES = [
-  ['all', 'All', '/shop'],
-  ['tint', 'Lip & cheek tints', '/shop?c=tint'],
-  ['soap', 'Soaps', '/shop?c=soap'],
-]
 
 // Products without a printed price go last in both price orders.
 function byPrice(direction) {
@@ -24,6 +19,12 @@ function byPrice(direction) {
 
 const SORTS = { featured: () => 0, low: byPrice(1), high: byPrice(-1) }
 
+const searchable = (product) =>
+  [product.name, product.type, product.tagline, product.about, ...product.claims, ...product.plants, ...product.details.map((d) => d[1]), RANGES.find((r) => r.id === product.range).name]
+    .join(' ')
+    .toLowerCase()
+
+// The category lives in the URL. The search text stays while the category changes.
 export function Shop({ category, focusSearch }) {
   const [query, setQuery] = useState('')
   const [sort, setSort] = useState('featured')
@@ -34,21 +35,17 @@ export function Shop({ category, focusSearch }) {
     if (focusSearch) searchRef.current.focus()
   }, [focusSearch])
 
-  const shown = PRODUCTS.filter((product) => {
-    if (category !== 'all' && product.kind !== category) return false
-    const text = [product.name, product.type, product.tagline, ...product.claims, ...product.details.map((d) => d[1])]
-      .join(' ')
-      .toLowerCase()
-    return words.every((word) => text.includes(word))
-  }).sort(SORTS[sort])
+  const found = photoFirst(PRODUCTS).filter((product) => words.every((word) => searchable(product).includes(word)))
+  const shown = found.filter((product) => category === 'all' || product.range === category).sort(SORTS[sort])
+  const elsewhere = found.length - shown.length
 
   return (
     <div className="wrap shop">
       <div className="toolbar">
         <div className="chips" role="group" aria-label="Category">
-          {CATEGORIES.map(([id, label, to]) => (
-            <button key={id} type="button" className="chip" aria-pressed={category === id} onClick={() => navigate(to)}>
-              {label}
+          {[{ id: 'all', name: 'All' }, ...RANGES].map(({ id, name }) => (
+            <button key={id} type="button" className="chip" aria-pressed={category === id} onClick={() => navigate(id === 'all' ? '/shop' : `/shop?c=${id}`, { keepScroll: true })}>
+              {name}
             </button>
           ))}
         </div>
@@ -56,12 +53,12 @@ export function Shop({ category, focusSearch }) {
           <label className="search">
             <span className="sr-only">Search products</span>
             <SearchIcon />
-            <input ref={searchRef} type="search" placeholder="Search: tan, oily skin, rose" value={query} onChange={(e) => setQuery(e.target.value)} />
+            <input id="search" ref={searchRef} type="search" placeholder="Try aloe, hibiscus or coffee" value={query} onChange={(e) => setQuery(e.target.value)} />
           </label>
           <label className="sort">
             <span className="sr-only">Sort by</span>
             <select value={sort} onChange={(e) => setSort(e.target.value)}>
-              <option value="featured">Featured</option>
+              <option value="featured">Our order</option>
               <option value="low">Price: low to high</option>
               <option value="high">Price: high to low</option>
             </select>
@@ -69,18 +66,24 @@ export function Shop({ category, focusSearch }) {
         </div>
       </div>
 
-      <p className="meta" role="status">{shown.length} {shown.length === 1 ? 'product' : 'products'}</p>
+      <p className="meta" role="status">
+        {shown.length} {shown.length === 1 ? 'product' : 'products'}
+        {words.length > 0 && ` for “${query.trim()}”`}
+      </p>
 
-      {shown.length > 0 ? (
+      {shown.length > 0 && (
         <ul className="grid">
           {shown.map((product) => <ProductCard key={product.slug} product={product} />)}
         </ul>
-      ) : (
+      )}
+      {shown.length === 0 && (
         <div className="empty">
-          <p>Nothing matches your search.</p>
-          <button type="button" className="btn btn-line" onClick={() => { setQuery(''); navigate('/shop') }}>
-            Show all products
-          </button>
+          <p>Nothing here matches “{query.trim()}”.</p>
+          {elsewhere > 0 ? (
+            <button type="button" className="btn btn-line" onClick={() => navigate('/shop', { keepScroll: true })}>Search every range</button>
+          ) : (
+            <button type="button" className="btn btn-line" onClick={() => setQuery('')}>Clear the search</button>
+          )}
         </div>
       )}
     </div>

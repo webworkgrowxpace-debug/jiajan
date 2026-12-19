@@ -8,15 +8,15 @@ web
 
 ## Stack
 
-React, Vite, hand-written CSS, a static build (rebuilt as a classic minimal shop on 10 December 2026). The bag ends in a WhatsApp message. No online payment.
+React, Vite, hand-written CSS, a static build (rebuilt around the new product photos on 19 December 2026). The bag ends in a WhatsApp message. No online payment.
 
 ## Users
 
-People who find JiaJan on Instagram or WhatsApp and order from their phone, mostly in Kerala. They pick a tint shade or a soap for their skin, and some buy for a gift. (Inferred from the posters' "DM to order"; not interviewed.)
+People who find JiaJan on Instagram or WhatsApp and order from their phone, mostly in Kerala. They pick a tint shade, a soap, a shampoo or something for the house, and some buy for a gift. (Inferred from the posters' "DM to order"; not interviewed.)
 
 ## Product Purpose
 
-JiaJan makes herbal lip and cheek tints and herbal soaps by hand at home in Chelamattom, Perumbavoor. The site shows the five tint shades and the four soaps, lets a visitor fill a cart, and sends the order on WhatsApp.
+JiaJan makes herbal lip colour, soaps, hair care, bath care, solid perfume and home care by hand at home in Chelamattom, Perumbavoor. The site shows 29 products in six ranges, lets a visitor fill a bag, and sends the order on WhatsApp.
 
 ## Positioning
 
@@ -25,12 +25,16 @@ JiaJan makes herbal lip and cheek tints and herbal soaps by hand at home in Chel
 ## Capabilities and Constraints
 
 - Business: JiaJan, Thottungal House, Chelamattom, Okkal P.O., Perumbavoor 683550. Phone and WhatsApp 7558888422 (poster 10).
-- Herbal Lip & Cheek Tint, five shades: Classic Red, Dusty Rose, Redwood, Velvet Red, Wild Ruby. Square glass jar, gold lid, 8 g.
+- Herbal Lip & Cheek Tint, five shades: Classic Red, Dusty Rose, Redwood, Velvet Red, Wild Ruby. Square glass jar, gold lid, 8 g. On 19 December 2026 the owner asked to take Dusty Rose, Redwood and Wild Ruby off the site, because there is no photo of them.
   - Redwood and Velvet Red: MRP ₹200, printed on their labels.
-  - Classic Red, Dusty Rose, Wild Ruby: no price is printed. The owner said on 4 December 2026 to show "Ask the price" until it is confirmed.
+  - Classic Red: MRP ₹200, printed on the label in the photos supplied on 19 December 2026. Before that the site showed "Ask the price".
+  - Dusty Rose, Wild Ruby: no price is printed. The owner said on 4 December 2026 to show "Ask the price" until it is confirmed.
   - Label text: "How to use: Apply evenly on lips or cheeks for a soft, tinted shine. Suitable for daily use. Storage: Store in a cool, dry place away from sunlight. Shelf life: 6 – 8 months." (Velvet Red label. Redwood's label says "Apply evenly on lips as needed" and reads "6 - 6 months".)
 - Soaps: Charcoal Detox Soap 100 g ₹120 or 75 g ₹80. Papaya Herbal Bar, Ramacham + Karimanjal, Shankupushpam Herbal Bar: 100 g ₹90 each.
-- Claims: the owner chose on 4 December 2026 to use every claim on the posters as written, including "100% Herbal | Chemical-free | Handcrafted", "Boosts collagen" and "Helps reduce acne". Nothing beyond the posters: no discounts, certifications, testimonials, ingredient lists or reviews unless JiaJan confirms them.
+- Added from the labels and tags in the photos supplied on 19 December 2026: two lip balms, three solid perfumes, two shampoos, hair oil, Rubia Ritual, two shower gels, three hand washes, dish wash, laundry liquid, fabric softener and six soaps. Names, weights, directions and ingredients are copied from the labels.
+  - No price printed, so the site says "Ask the price": Shankupushpam Shampoo, Rubia Ritual, Lavender Shower Gel, Coffee & Honey, Redsandal & Almond Oil, Neem & Kasthurimanjal.
+  - To confirm with the owner: Strawberry Shower Gel at ₹355 (stamped on the bottle), and the weight of the Herbal Vine Wash.
+- Claims: the owner chose on 4 December 2026 to use every claim on the posters as written, including "100% Herbal | Chemical-free | Handcrafted", "Boosts collagen" and "Helps reduce acne". Nothing beyond the posters and labels: no discounts, certifications, testimonials, ingredient lists or reviews unless JiaJan confirms them.
 
 ## Brand Commitments
 
@@ -40,7 +44,8 @@ JiaJan makes herbal lip and cheek tints and herbal soaps by hand at home in Chel
 
 ## Evidence on Hand
 
-- `src-posters/1.jpg`–`14.jpg`: the owner's posters. 1 Classic Red, 2 Dusty Rose, 3 Redwood, 4 Ramacham + Karimanjal, 5 Papaya, 6 Glow Challenge (carousel cover), 7 and 8 oily skin and charcoal, 9 Charcoal Detox, 10 Our Story with address and phone, 11 logo, 12 Shankupushpam, 13 Velvet Red, 14 Wild Ruby.
+- 150 product photos supplied on 19 December 2026. `media/photos.csv` says what each one shows, and `media/ASSETS.md` lists the products whose name cannot be read.
+- `assets/posters/1.jpg`–`14.jpg`: the owner's posters. 1 Classic Red, 2 Dusty Rose, 3 Redwood, 4 Ramacham + Karimanjal, 5 Papaya, 6 Glow Challenge (carousel cover), 7 and 8 oily skin and charcoal, 9 Charcoal Detox, 10 Our Story with address and phone, 11 logo, 12 Shankupushpam, 13 Velvet Red, 14 Wild Ruby.
 - The model and texture photos in posters 6, 7, 8 and 10 look like stock images. Their licence is unknown, so the site does not depend on them.
 - No customer reviews, sales figures, press or certifications exist on hand. Do not make them up.
 

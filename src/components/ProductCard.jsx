@@ -1,33 +1,28 @@
-import { rupees } from '../lib/order'
+import { lowest, rupees } from '../lib/order'
 import { Link } from '../lib/router'
-import { AddControl, Photo, Price } from './Controls'
+import { AddControl, Price } from './Controls'
+import { Shot } from './Media'
 
-export const lowest = (product) => Math.min(...product.variants.map((v) => v.price ?? Infinity))
-
-export function ProductCard({ product }) {
-  const variant = product.variants[0]
-  const sizes = product.variants.length
+export function ProductCard({ product, sizes = '(min-width: 1100px) 270px, (min-width: 700px) 31vw, 46vw' }) {
+  const [variant] = product.variants
+  const many = product.variants.length > 1
   const to = `/product/${product.slug}`
+  const second = product.media.views.find((v) => v.id !== product.media.main)
+  const from = lowest(product)
 
   return (
-    <li className="card" data-product style={{ '--c': product.color }}>
-      <Link to={to} className="card-photo" tabIndex={-1} aria-hidden="true">
-        <Photo photo={product.photo} alt="" sizes="(min-width: 900px) 260px, 45vw" />
+    <li className="card" data-product>
+      <Link to={to} className="card-photo" tabIndex={-1} aria-hidden="true" style={{ '--bg': product.media.bg }}>
+        <Shot product={product} view={product.media.main} alt="" sizes={sizes} />
+        {second && <Shot product={product} view={second.id} alt="" sizes={sizes} className="card-second" />}
       </Link>
       <div className="card-body">
-        <h3>
-          <Link to={to}>
-            <i style={{ background: product.color }} aria-hidden="true" />
-            {product.name}
-          </Link>
-        </h3>
-        <p className="meta">{product.type} · {sizes > 1 ? `${sizes} sizes` : variant.weight}</p>
+        <h3><Link to={to}>{product.short && product.kind !== 'perfume' ? product.short : product.name}</Link></h3>
+        <p className="meta">{product.type}, {many ? `${product.variants.length} choices` : variant.weight}</p>
         <p className="price">
-          {sizes > 1 ? `From ${rupees(lowest(product))}` : <Price product={product} variant={variant} />}
+          {many && from !== Infinity && product.variants.some((v) => v.price !== from) ? `From ${rupees(from)}` : <Price product={product} variant={variant} />}
         </p>
-        {sizes > 1
-          ? <Link to={to} className="btn btn-add">Choose size</Link>
-          : <AddControl product={product} variant={variant} />}
+        {many ? <Link to={to} className="btn btn-add">Choose one</Link> : <AddControl product={product} variant={variant} />}
       </div>
     </li>
   )

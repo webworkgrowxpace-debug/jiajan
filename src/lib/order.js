@@ -1,11 +1,15 @@
-import { HOUSE } from '../data/catalog'
+import { HOUSE } from '../data/catalog.js'
 
 export const rupees = (amount) => `₹${amount.toLocaleString('en-IN')}`
 
 export const priceLabel = (price) => (price === null ? 'Ask the price' : rupees(price))
 
 export const fullName = (product) =>
-  product.kind === 'tint' ? `${product.name} ${product.type}` : product.name
+  ['tint', 'balm'].includes(product.kind) || product.slug === 'rubia-ritual'
+    ? `${product.name} ${product.type}`
+    : product.name
+
+export const lowest = (product) => Math.min(...product.variants.map((v) => v.price ?? Infinity))
 
 export const whatsappLink = (text) =>
   `https://wa.me/${HOUSE.whatsappNumber}?text=${encodeURIComponent(text)}`
@@ -13,12 +17,13 @@ export const whatsappLink = (text) =>
 export const priceQuestion = (product, variant) =>
   whatsappLink(`Hello ${HOUSE.brand}, what is the price of ${fullName(product)} (${variant.weight})?`)
 
-export function orderText({ lines, subtotal, unpriced, details }) {
-  const rows = lines.map(({ product, variant, qty }) => {
+export const orderRows = (lines) =>
+  lines.map(({ product, variant, qty }) => {
     const cost = variant.price === null ? 'price to confirm' : rupees(variant.price * qty)
     return `- ${fullName(product)} (${variant.weight}) x ${qty}: ${cost}`
   })
 
+export function orderText({ lines, subtotal, unpriced, details }) {
   let total = `Total: ${rupees(subtotal)}`
   if (unpriced > 0) {
     total = subtotal > 0
@@ -34,7 +39,7 @@ export function orderText({ lines, subtotal, unpriced, details }) {
   return [
     `Hello ${HOUSE.brand}, I would like to order:`,
     '',
-    ...rows,
+    ...orderRows(lines),
     '',
     total,
     '',

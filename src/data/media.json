@@ -1,0 +1,730 @@
+{
+ "classic-red": {
+  "bg": "#F1CDC8",
+  "main": "open",
+  "cutout": {
+   "width": 552,
+   "height": 462
+  },
+  "film": true,
+  "views": [
+   {
+    "id": "open",
+    "label": "Open jar"
+   },
+   {
+    "id": "label",
+    "label": "Label and lid"
+   },
+   {
+    "id": "angle",
+    "label": "Jars from above"
+   }
+  ]
+ },
+ "velvet-red": {
+  "bg": "#E9C0BE",
+  "main": "open",
+  "cutout": {
+   "width": 552,
+   "height": 468
+  },
+  "film": true,
+  "views": [
+   {
+    "id": "open",
+    "label": "Open jar"
+   },
+   {
+    "id": "stack",
+    "label": "Label and lid"
+   }
+  ]
+ },
+ "dusty-rose": {
+  "bg": "#EED3CF",
+  "main": null,
+  "cutout": null,
+  "film": false,
+  "views": []
+ },
+ "redwood": {
+  "bg": "#E6C2BA",
+  "main": null,
+  "cutout": null,
+  "film": false,
+  "views": []
+ },
+ "wild-ruby": {
+  "bg": "#E0BAB6",
+  "main": null,
+  "cutout": null,
+  "film": false,
+  "views": []
+ },
+ "bare-glow": {
+  "bg": "#EBDDB9",
+  "main": "open",
+  "cutout": {
+   "width": 462,
+   "height": 423
+  },
+  "film": true,
+  "views": [
+   {
+    "id": "open",
+    "label": "Open jar"
+   },
+   {
+    "id": "lid",
+    "label": "Lid"
+   },
+   {
+    "id": "label",
+    "label": "Back label"
+   },
+   {
+    "id": "stack",
+    "label": "Jars together"
+   }
+  ]
+ },
+ "beetroot-glow": {
+  "bg": "#E3C3CC",
+  "main": "open",
+  "cutout": {
+   "width": 447,
+   "height": 439
+  },
+  "film": true,
+  "views": [
+   {
+    "id": "open",
+    "label": "Open jar"
+   },
+   {
+    "id": "lid",
+    "label": "Lid"
+   },
+   {
+    "id": "label",
+    "label": "Back label"
+   },
+   {
+    "id": "stack",
+    "label": "Jars together"
+   }
+  ]
+ },
+ "vanilla-perfume": {
+  "bg": "#EBD8AE",
+  "main": "stack",
+  "cutout": {
+   "width": 355,
+   "height": 538
+  },
+  "film": true,
+  "views": [
+   {
+    "id": "lid",
+    "label": "Lid"
+   },
+   {
+    "id": "open",
+    "label": "Open jar"
+   },
+   {
+    "id": "stack",
+    "label": "Jars together"
+   }
+  ]
+ },
+ "lavender-perfume": {
+  "bg": "#DBCEEA",
+  "main": "stack",
+  "cutout": {
+   "width": 547,
+   "height": 499
+  },
+  "film": true,
+  "views": [
+   {
+    "id": "lid",
+    "label": "Lid"
+   },
+   {
+    "id": "open",
+    "label": "Open jar"
+   },
+   {
+    "id": "stack",
+    "label": "Jars together"
+   }
+  ]
+ },
+ "coffee-perfume": {
+  "bg": "#DDC6B5",
+  "main": "stack",
+  "cutout": {
+   "width": 569,
+   "height": 584
+  },
+  "film": true,
+  "views": [
+   {
+    "id": "lid",
+    "label": "Lid"
+   },
+   {
+    "id": "open",
+    "label": "Open jar"
+   },
+   {
+    "id": "stack",
+    "label": "Jars together"
+   },
+   {
+    "id": "pile",
+    "label": "A pile of jars"
+   }
+  ]
+ },
+ "chembarathi-shampoo": {
+  "bg": "#F1CCC2",
+  "main": "front",
+  "cutout": {
+   "width": 307,
+   "height": 900
+  },
+  "film": true,
+  "views": [
+   {
+    "id": "front",
+    "label": "Front"
+   },
+   {
+    "id": "detail",
+    "label": "Label close-up"
+   },
+   {
+    "id": "back",
+    "label": "Back label"
+   },
+   {
+    "id": "group",
+    "label": "Bottles together"
+   }
+  ]
+ },
+ "shankupushpam-shampoo": {
+  "bg": "#CED5EF",
+  "main": "front",
+  "cutout": {
+   "width": 321,
+   "height": 900
+  },
+  "film": true,
+  "views": [
+   {
+    "id": "front",
+    "label": "Front"
+   },
+   {
+    "id": "detail",
+    "label": "Label close-up"
+   },
+   {
+    "id": "group",
+    "label": "Bottles together"
+   }
+  ]
+ },
+ "magic-hair-oil": {
+  "bg": "#E7E0AC",
+  "main": "front",
+  "cutout": {
+   "width": 278,
+   "height": 749
+  },
+  "film": true,
+  "views": [
+   {
+    "id": "front",
+    "label": "Front"
+   },
+   {
+    "id": "detail",
+    "label": "Label close-up"
+   },
+   {
+    "id": "back",
+    "label": "Back label"
+   },
+   {
+    "id": "group",
+    "label": "Bottles together"
+   }
+  ]
+ },
+ "rubia-ritual": {
+  "bg": "#F2D6CB",
+  "main": "front",
+  "cutout": {
+   "width": 271,
+   "height": 900
+  },
+  "film": true,
+  "views": [
+   {
+    "id": "front",
+    "label": "Front"
+   },
+   {
+    "id": "detail",
+    "label": "Label close-up"
+   },
+   {
+    "id": "group",
+    "label": "Three bottles"
+   },
+   {
+    "id": "four",
+    "label": "Four bottles"
+   }
+  ]
+ },
+ "lavender-shower-gel": {
+  "bg": "#DCCFEC",
+  "main": "front",
+  "cutout": {
+   "width": 374,
+   "height": 900
+  },
+  "film": true,
+  "views": [
+   {
+    "id": "front",
+    "label": "Front"
+   },
+   {
+    "id": "detail",
+    "label": "Label close-up"
+   },
+   {
+    "id": "back",
+    "label": "Back label"
+   },
+   {
+    "id": "group",
+    "label": "Bottles together"
+   }
+  ]
+ },
+ "strawberry-shower-gel": {
+  "bg": "#F7D0D4",
+  "main": "front",
+  "cutout": {
+   "width": 381,
+   "height": 900
+  },
+  "film": true,
+  "views": [
+   {
+    "id": "front",
+    "label": "Front"
+   },
+   {
+    "id": "detail",
+    "label": "Label close-up"
+   },
+   {
+    "id": "back",
+    "label": "Back label"
+   },
+   {
+    "id": "group",
+    "label": "Bottles together"
+   }
+  ]
+ },
+ "herbal-hand-wash": {
+  "bg": "#F1DF9F",
+  "main": "front",
+  "cutout": {
+   "width": 374,
+   "height": 900
+  },
+  "film": true,
+  "views": [
+   {
+    "id": "front",
+    "label": "Front"
+   },
+   {
+    "id": "detail",
+    "label": "Label close-up"
+   },
+   {
+    "id": "back",
+    "label": "Back label"
+   },
+   {
+    "id": "group",
+    "label": "Bottles together"
+   }
+  ]
+ },
+ "pearly-hand-wash": {
+  "bg": "#F7DDBD",
+  "main": "front",
+  "cutout": {
+   "width": 314,
+   "height": 900
+  },
+  "film": true,
+  "views": [
+   {
+    "id": "front",
+    "label": "Front"
+   },
+   {
+    "id": "detail",
+    "label": "Label close-up"
+   },
+   {
+    "id": "back",
+    "label": "Back label"
+   },
+   {
+    "id": "group",
+    "label": "Bottles together"
+   }
+  ]
+ },
+ "dish-wash": {
+  "bg": "#DCEAB1",
+  "main": "front",
+  "cutout": {
+   "width": 360,
+   "height": 900
+  },
+  "film": true,
+  "views": [
+   {
+    "id": "front",
+    "label": "Front"
+   },
+   {
+    "id": "detail",
+    "label": "Label close-up"
+   },
+   {
+    "id": "back",
+    "label": "Back label"
+   },
+   {
+    "id": "group",
+    "label": "Bottles together"
+   }
+  ]
+ },
+ "fabric-softener": {
+  "bg": "#C9E5EA",
+  "main": "front",
+  "cutout": {
+   "width": 305,
+   "height": 900
+  },
+  "film": true,
+  "views": [
+   {
+    "id": "front",
+    "label": "Front"
+   },
+   {
+    "id": "detail",
+    "label": "Label close-up"
+   },
+   {
+    "id": "back",
+    "label": "Back label"
+   },
+   {
+    "id": "group",
+    "label": "Bottles together"
+   }
+  ]
+ },
+ "laundry-liquid": {
+  "bg": "#CFDDF3",
+  "main": "front",
+  "cutout": {
+   "width": 364,
+   "height": 900
+  },
+  "film": true,
+  "views": [
+   {
+    "id": "front",
+    "label": "Front"
+   },
+   {
+    "id": "detail",
+    "label": "Label close-up"
+   },
+   {
+    "id": "back",
+    "label": "Back label"
+   },
+   {
+    "id": "group",
+    "label": "Bottles together"
+   }
+  ]
+ },
+ "shankupushpam": {
+  "bg": "#5B49AC",
+  "main": "front",
+  "cutout": {
+   "width": 900,
+   "height": 714
+  },
+  "film": true,
+  "views": [
+   {
+    "id": "front",
+    "label": "The bar"
+   },
+   {
+    "id": "tag",
+    "label": "Tied and tagged"
+   },
+   {
+    "id": "angle",
+    "label": "From the side"
+   }
+  ]
+ },
+ "charcoal": {
+  "bg": "#2E5A50",
+  "main": "tag",
+  "cutout": {
+   "width": 403,
+   "height": 589
+  },
+  "film": true,
+  "views": [
+   {
+    "id": "tag",
+    "label": "100 g bar"
+   },
+   {
+    "id": "tag75",
+    "label": "75 g bar"
+   },
+   {
+    "id": "angle",
+    "label": "100 g from the side"
+   },
+   {
+    "id": "group",
+    "label": "100 g bars"
+   },
+   {
+    "id": "group75",
+    "label": "75 g bars"
+   }
+  ]
+ },
+ "aloe-goat-milk": {
+  "bg": "#A3B383",
+  "main": "tag",
+  "cutout": {
+   "width": 389,
+   "height": 710
+  },
+  "film": true,
+  "views": [
+   {
+    "id": "tag",
+    "label": "Tied and tagged"
+   },
+   {
+    "id": "group",
+    "label": "The bars"
+   }
+  ]
+ },
+ "sandal-multani": {
+  "bg": "#A8764A",
+  "main": "tag",
+  "cutout": {
+   "width": 716,
+   "height": 900
+  },
+  "film": true,
+  "views": [
+   {
+    "id": "tag",
+    "label": "Tied and tagged"
+   },
+   {
+    "id": "side",
+    "label": "One bar"
+   },
+   {
+    "id": "group",
+    "label": "Bars together"
+   }
+  ]
+ },
+ "baby-care": {
+  "bg": "#94B3C8",
+  "main": "tag",
+  "cutout": {
+   "width": 310,
+   "height": 449
+  },
+  "film": true,
+  "views": [
+   {
+    "id": "tag",
+    "label": "Tied and tagged"
+   },
+   {
+    "id": "group",
+    "label": "From above"
+   }
+  ]
+ },
+ "coffee-honey": {
+  "bg": "#5E3523",
+  "main": "front",
+  "cutout": {
+   "width": 748,
+   "height": 526
+  },
+  "film": true,
+  "views": [
+   {
+    "id": "front",
+    "label": "Front"
+   },
+   {
+    "id": "group",
+    "label": "Three bars"
+   },
+   {
+    "id": "side",
+    "label": "The two layers"
+   }
+  ]
+ },
+ "redsandal-almond": {
+  "bg": "#93352A",
+  "main": "front",
+  "cutout": {
+   "width": 452,
+   "height": 445
+  },
+  "film": true,
+  "views": [
+   {
+    "id": "front",
+    "label": "Front"
+   },
+   {
+    "id": "angle",
+    "label": "From the side"
+   }
+  ]
+ },
+ "neem-kasthurimanjal": {
+  "bg": "#4A6A3B",
+  "main": "front",
+  "cutout": {
+   "width": 376,
+   "height": 385
+  },
+  "film": true,
+  "views": [
+   {
+    "id": "front",
+    "label": "75 g bar"
+   },
+   {
+    "id": "front65",
+    "label": "65 g bar"
+   },
+   {
+    "id": "angle",
+    "label": "75 g from the side"
+   },
+   {
+    "id": "angle65",
+    "label": "65 g from the side"
+   },
+   {
+    "id": "group",
+    "label": "75 g bars"
+   },
+   {
+    "id": "group65",
+    "label": "65 g bars"
+   }
+  ]
+ },
+ "vine-wash": {
+  "bg": "#DCE3C2",
+  "main": "green",
+  "cutout": {
+   "width": 612,
+   "height": 900
+  },
+  "film": true,
+  "views": [
+   {
+    "id": "green",
+    "label": "Green"
+   },
+   {
+    "id": "amber",
+    "label": "Amber"
+   },
+   {
+    "id": "dark",
+    "label": "Dark"
+   }
+  ]
+ },
+ "papaya": {
+  "bg": "#A85B3C",
+  "main": "group",
+  "cutout": {
+   "width": 900,
+   "height": 515
+  },
+  "film": true,
+  "views": [
+   {
+    "id": "group",
+    "label": "Bars together"
+   }
+  ]
+ },
+ "ramacham": {
+  "bg": "#9A8A5C",
+  "main": "group",
+  "cutout": {
+   "width": 900,
+   "height": 462
+  },
+  "film": true,
+  "views": [
+   {
+    "id": "group",
+    "label": "Bars together"
+   }
+  ]
+ }
+}

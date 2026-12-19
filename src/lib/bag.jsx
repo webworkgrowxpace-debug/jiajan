@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { SKUS } from '../data/catalog'
 
 const KEY = 'jiajan_atelier_bag_v2'
-const MAX = 25
+export const MAX = 25
 const BagContext = createContext(null)
 
 function load() {
@@ -41,10 +41,12 @@ export function BagProvider({ children }) {
   const add = useCallback((sku) => {
     const { product, variant } = SKUS[sku]
     setQuantities((current) => ({ ...current, [sku]: Math.min(MAX, (current[sku] || 0) + 1) }))
-    setToast(`${product.name}, ${variant.weight} added to your bag`)
+    setToast(`${product.name}, ${variant.weight}, is in your bag`)
     window.clearTimeout(timer.current)
     timer.current = window.setTimeout(() => setToast(null), 2600)
   }, [])
+
+  const clear = useCallback(() => setQuantities({}), [])
 
   const value = useMemo(() => {
     const lines = Object.entries(quantities).map(([sku, qty]) => ({ ...SKUS[sku], sku, qty }))
@@ -56,9 +58,10 @@ export function BagProvider({ children }) {
       qtyOf: (sku) => quantities[sku] || 0,
       add,
       setQty,
+      clear,
       toast,
     }
-  }, [quantities, add, setQty, toast])
+  }, [quantities, add, setQty, clear, toast])
 
   return <BagContext.Provider value={value}>{children}</BagContext.Provider>
 }

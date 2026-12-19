@@ -1,0 +1,36 @@
+import { HOUSE, PRODUCTS, bySlug, hasPhoto } from './catalog.js'
+import { fullName, lowest, rupees } from '../lib/order.js'
+
+const ORDER = `Order on WhatsApp: ${HOUSE.phoneDisplay}.`
+
+// Title, description and share picture of each page. The build and the app both use this.
+export function pageInfo(path) {
+  const product = path.startsWith('/product/') ? bySlug(path.slice(9)) : undefined
+  if (product) {
+    const price = lowest(product)
+    const cost = price === Infinity ? '' : `${product.variants.length > 1 ? ' from' : ''} ${rupees(price)}`
+    const sizes = product.variants.map((v) => v.weight).join(' or ')
+    return {
+      title: `${fullName(product)} · ${HOUSE.brand}`,
+      description: `${product.tagline} ${fullName(product)}, ${sizes}${cost && `,${cost}`}. Handmade by ${HOUSE.brand} in Perumbavoor, Kerala. ${ORDER}`,
+      image: hasPhoto(product) ? `/media/products/${product.slug}/jiajan-${product.slug}-share.jpg` : '/media/scenes/jiajan-share.jpg',
+    }
+  }
+  if (path === '/shop') {
+    return {
+      title: `Shop all ${PRODUCTS.length} products · ${HOUSE.brand}`,
+      description: `Lip and cheek tints, handmade soaps, herbal shampoos, shower gels, solid perfumes and home care from ${HOUSE.brand} in Perumbavoor, Kerala. ${ORDER}`,
+      image: '/media/scenes/jiajan-share.jpg',
+    }
+  }
+  if (path === '/') {
+    return {
+      title: `${HOUSE.brand} · Handmade herbal care from Kerala`,
+      description: `Herbal soaps, shampoos, lip tints, solid perfumes and home care, made by hand at home in Perumbavoor, Kerala. ${ORDER}`,
+      image: '/media/scenes/jiajan-share.jpg',
+    }
+  }
+  return { title: `Page not found · ${HOUSE.brand}`, description: '', image: '/media/scenes/jiajan-share.jpg' }
+}
+
+export const PATHS = ['/', '/shop', ...PRODUCTS.map((p) => `/product/${p.slug}`)]

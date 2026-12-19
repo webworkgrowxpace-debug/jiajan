@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { useBag } from '../lib/bag'
 import { orderText, rupees, whatsappLink } from '../lib/order'
-import { Photo, Stepper } from './Controls'
+import { Stepper } from './Controls'
+import { Shot } from './Media'
 
 const DETAILS_KEY = 'jiajan_details'
 const BLANK = { name: '', town: '', pin: '', gift: '', note: '' }
@@ -23,7 +24,7 @@ const FIELDS = [
 ]
 
 export function BagDrawer({ onShop }) {
-  const { lines, count, subtotal, unpriced } = useBag()
+  const { lines, count, subtotal, unpriced, clear } = useBag()
   const [details, setDetails] = useState(loadDetails)
   const [errors, setErrors] = useState({})
   const [link, setLink] = useState(null)
@@ -52,6 +53,17 @@ export function BagDrawer({ onShop }) {
     }
   }
 
+  // WhatsApp does not report back, so the shopper says when the order is sent.
+  const finish = () => {
+    try {
+      window.localStorage.setItem(DETAILS_KEY, JSON.stringify({ ...details, gift: '', note: '' }))
+    } catch {
+      // Private mode: nothing to remember.
+    }
+    clear()
+    onShop()
+  }
+
   const submit = (event) => {
     event.preventDefault()
     const found = {}
@@ -77,7 +89,7 @@ export function BagDrawer({ onShop }) {
       <ul className="lines">
         {lines.map(({ sku, product, variant, qty }) => (
           <li key={sku}>
-            <div className="line-photo"><Photo photo={product.photo} alt="" sizes="72px" /></div>
+            <div className="line-photo" style={{ '--bg': product.media.bg }}><Shot product={product} view={variant.view || product.media.main} alt="" sizes="72px" /></div>
             <div>
               <strong>{product.name}</strong>
               <span className="meta">{variant.weight}</span>
@@ -110,11 +122,16 @@ export function BagDrawer({ onShop }) {
           </label>
         ))}
         <button type="submit" className="btn btn-whatsapp">Send order on WhatsApp</button>
-        <p className="meta" role="status">
-          {link
-            ? <>Press send in WhatsApp to place the order. <a href={link} target="_blank" rel="noreferrer">WhatsApp did not open?</a></>
-            : 'No online payment. You confirm payment and delivery in the chat.'}
-        </p>
+        <div role="status">
+          {link ? (
+            <div className="sent">
+              <p>Press send in WhatsApp to place the order. <a href={link} target="_blank" rel="noreferrer">WhatsApp did not open?</a></p>
+              <button type="button" className="btn btn-line" onClick={finish}>I sent it, empty my bag</button>
+            </div>
+          ) : (
+            <p className="meta">No online payment. You confirm payment and delivery in the chat.</p>
+          )}
+        </div>
       </form>
     </div>
   )

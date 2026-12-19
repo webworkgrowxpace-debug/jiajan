@@ -1,6 +1,6 @@
 # JiaJan
 
-The shop for JiaJan: herbal lip and cheek tints and herbal soaps, made by hand in Chelamattom, Perumbavoor. Visitors fill a bag and send the order as one WhatsApp message to 75588 88422. There is no online payment.
+The shop for JiaJan: herbal lip colour, soaps, hair care, bath care, solid perfume and home care, made by hand in Chelamattom, Perumbavoor. Visitors fill a bag and send the order as one WhatsApp message to 75588 88422. There is no online payment.
 
 ## Run it
 
@@ -11,25 +11,35 @@ npm run build    # static site in dist/
 npm run lint
 ```
 
+## Before it goes live
+
+Put the live address in `site.config.js`. Link previews on WhatsApp and Instagram, and the sitemap, need it.
+
 ## Pages
 
-- `/`: home, with featured products and the ranges.
-- `/shop` (`?c=tint`, `?c=soap`): all products with search and sort.
-- `/product/<name>`: one page for each of the nine products.
+- `/`: home.
+- `/shop`: all 29 products with search and sort. `?c=lips`, `soap`, `hair`, `bath`, `perfume` or `home` opens one range.
+- `/product/<name>`: one page for each product.
 
 The build writes a real HTML file for each page, so `dist/` can go on any static host at the domain root.
 
 ## Where things live
 
 - `src/data/catalog.js`: every product, price and the contact details.
+- `src/data/media.json`: which pictures and film each product has. The picture tools write it.
+- `src/data/stage.js`: the products at the top of the home page, and where each one lies.
+- `src/data/pages.js`: page titles, descriptions and share pictures.
 - `src/pages/`, `src/components/`: the pages and their parts.
+- `src/components/Satin.jsx`: the live cloth at the top of the home page.
 - `src/lib/`: router, bag, WhatsApp message.
-- `src/styles/`: `shop.css` and `pages.css`.
-- `src/components/Hero.jsx`: poster carousel (`FlexCarousel`, from React Bits); `PosterCard.jsx`: the card that turns over (`FlipCard`, from React Bits).
-- `public/img/`: `posters/` for the drifting wall on the home page (`src/components/DriftWall/`, from React Bits), product cut-outs, `scene/` photos cropped from the posters, and the logo.
-- `assets/posters/`: the owner's posters, the source for every photo and claim.
+- `src/styles/`: `base.css` (shared) and `home.css` (home).
+- `public/media/`: the pictures and films the site uses.
+- `media/ASSETS.md`: the record of where every picture came from.
+- `scripts/media/`: the tools that make the pictures and films.
+- `assets/`: full-size cutouts, the owner's posters, and the pictures from the earlier site.
+- A product without a photo has an empty `views` list in `src/data/media.json`. The site then shows coloured satin with "No photo yet", and puts it last in lists. To take a product off the site but keep its details, add it to `WAITING` in `src/data/catalog.js` (now: Dusty Rose, Redwood, Wild Ruby).
 - `legacy/`: earlier versions of the site.
 
 ## Changing a price
 
-Edit the product in `src/data/catalog.js`. A tint with `price: null` shows "Ask the price".
+Edit the product in `src/data/catalog.js`. A size with `price: null` shows "Ask the price".

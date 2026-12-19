@@ -1,0 +1,14 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "overused-font",
+        "value": "instrument sans",
+        "createdAt": "2026-12-19T09:31:13.354Z",
+        "reason": "Reading text only. The brand character comes from Belleza in headings, names and prices, which matches the lettering on JiaJan's posters."
+      }
+    ]
+  }
+}

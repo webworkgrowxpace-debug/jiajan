@@ -8,13 +8,13 @@ const read = () => ({
 // Where to scroll once the next page has rendered.
 let pending = null
 
-export function navigate(to) {
+export function navigate(to, { keepScroll = false } = {}) {
   const url = new URL(to, window.location.origin)
   // An open bag already has its own history entry; reuse it.
   const method = window.history.state?.overlay ? 'replaceState' : 'pushState'
   if (method === 'pushState') window.history.replaceState({ ...window.history.state, y: window.scrollY }, '')
   window.history[method]({}, '', url)
-  pending = url.hash ? { id: url.hash.slice(1) } : { y: 0 }
+  pending = url.hash ? { id: url.hash.slice(1) } : { y: keepScroll ? window.scrollY : 0 }
   window.dispatchEvent(new Event('route'))
 }
 
