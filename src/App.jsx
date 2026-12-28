@@ -1,7 +1,8 @@
 import { useEffect } from 'react'
-import { bySlug } from './data/catalog'
 import { pageInfo } from './data/pages'
+import { AuthProvider } from './lib/auth'
 import { BagProvider, useBag } from './lib/bag'
+import { CatalogProvider, useCatalog } from './lib/catalogStore'
 import { useOverlay } from './lib/overlay'
 import { Link, navigate, useRoute } from './lib/router'
 import { rupees } from './lib/order'
@@ -13,20 +14,29 @@ import { ErrorBoundary } from './components/ErrorBoundary'
 import { Home } from './pages/Home'
 import { ShopPage } from './pages/ShopPage'
 import { ProductPage } from './pages/ProductPage'
+import { AccountPage } from './pages/AccountPage'
+import { AdminPage } from './pages/AdminPage'
+import { OrderPage } from './pages/OrderPage'
 
 function Store() {
   const { path, search } = useRoute()
   const { overlay, open, close } = useOverlay()
   const { count, subtotal, toast } = useBag()
+  const { bySlug } = useCatalog()
   const product = path.startsWith('/product/') ? bySlug(path.slice(9)) : undefined
 
+  const orderNumber = path.startsWith('/order/') ? decodeURIComponent(path.slice(7)) : undefined
+
   useEffect(() => {
-    document.title = pageInfo(path).title
-  }, [path])
+    document.title = product ? `${product.name} · JiaJan` : orderNumber ? `Order #${orderNumber} · JiaJan` : pageInfo(path).title
+  }, [path, product, orderNumber])
 
   let page
   if (path === '/') page = <Home />
   else if (path === '/shop') page = <ShopPage search={search} />
+  else if (path === '/account') page = <AccountPage search={search} />
+  else if (path === '/admin') page = <AdminPage />
+  else if (orderNumber) page = <OrderPage key={orderNumber} orderNumber={orderNumber} search={search} />
   else if (product) page = <ProductPage key={product.slug} product={product} onBag={() => open('bag')} />
   else {
     page = (
@@ -45,7 +55,7 @@ function Store() {
       <main id="main"><ErrorBoundary key={path}>{page}</ErrorBoundary></main>
       <Footer />
 
-      {count > 0 && (
+      {count > 0 && path !== '/admin' && (
         <button type="button" className="bag-bar" onClick={() => open('bag')}>
           <span>{count} {count === 1 ? 'item' : 'items'}{subtotal > 0 && `, ${rupees(subtotal)}`}</span>
           <strong>View bag</strong>
@@ -63,8 +73,12 @@ function Store() {
 
 export function App() {
   return (
-    <BagProvider>
-      <Store />
-    </BagProvider>
+    <AuthProvider>
+      <CatalogProvider>
+        <BagProvider>
+          <Store />
+        </BagProvider>
+      </CatalogProvider>
+    </AuthProvider>
   )
 }

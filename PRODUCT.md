@@ -34,6 +34,7 @@ JiaJan makes herbal lip colour, soaps, hair care, bath care, solid perfume and h
 - Added from the labels and tags in the photos supplied on 19 December 2026: two lip balms, three solid perfumes, two shampoos, hair oil, Rubia Ritual, two shower gels, three hand washes, dish wash, laundry liquid, fabric softener and six soaps. Names, weights, directions and ingredients are copied from the labels.
   - No price printed, so the site says "Ask the price": Shankupushpam Shampoo, Rubia Ritual, Lavender Shower Gel, Coffee & Honey, Redsandal & Almond Oil, Neem & Kasthurimanjal.
   - To confirm with the owner: Strawberry Shower Gel at ₹355 (stamped on the bottle), and the weight of the Herbal Vine Wash.
+- Added from the label PDFs on 23 December 2026: Strawberry, White Oud and Midnight Brew solid perfumes (no price printed, no photo, so the pictures are the labels), a "Printed label" picture on 14 products, and the full details of Rubia Ritual and Shankupushpam Face Wash. The owner said not to add Dhanthapala Oil. The owner set the face wash to ₹120, as on the label.
 - Claims: the owner chose on 4 December 2026 to use every claim on the posters as written, including "100% Herbal | Chemical-free | Handcrafted", "Boosts collagen" and "Helps reduce acne". Nothing beyond the posters and labels: no discounts, certifications, testimonials, ingredient lists or reviews unless JiaJan confirms them.
 
 ## Brand Commitments

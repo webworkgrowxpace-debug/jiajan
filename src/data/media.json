@@ -6,19 +6,11 @@
    "width": 552,
    "height": 462
   },
-  "film": true,
+  "film": false,
   "views": [
    {
     "id": "open",
     "label": "Open jar"
-   },
-   {
-    "id": "label",
-    "label": "Label and lid"
-   },
-   {
-    "id": "angle",
-    "label": "Jars from above"
    }
   ]
  },
@@ -29,15 +21,11 @@
    "width": 552,
    "height": 468
   },
-  "film": true,
+  "film": false,
   "views": [
    {
     "id": "open",
     "label": "Open jar"
-   },
-   {
-    "id": "stack",
-    "label": "Label and lid"
    }
   ]
  },
@@ -69,7 +57,7 @@
    "width": 462,
    "height": 423
   },
-  "film": true,
+  "film": false,
   "views": [
    {
     "id": "open",
@@ -78,14 +66,6 @@
    {
     "id": "lid",
     "label": "Lid"
-   },
-   {
-    "id": "label",
-    "label": "Back label"
-   },
-   {
-    "id": "stack",
-    "label": "Jars together"
    }
   ]
  },
@@ -96,7 +76,7 @@
    "width": 447,
    "height": 439
   },
-  "film": true,
+  "film": false,
   "views": [
    {
     "id": "open",
@@ -105,14 +85,6 @@
    {
     "id": "lid",
     "label": "Lid"
-   },
-   {
-    "id": "label",
-    "label": "Back label"
-   },
-   {
-    "id": "stack",
-    "label": "Jars together"
    }
   ]
  },
@@ -123,7 +95,7 @@
    "width": 355,
    "height": 538
   },
-  "film": true,
+  "film": false,
   "views": [
    {
     "id": "lid",
@@ -136,6 +108,10 @@
    {
     "id": "stack",
     "label": "Jars together"
+   },
+   {
+    "id": "label",
+    "label": "Printed label"
    }
   ]
  },
@@ -146,7 +122,7 @@
    "width": 547,
    "height": 499
   },
-  "film": true,
+  "film": false,
   "views": [
    {
     "id": "lid",
@@ -159,6 +135,10 @@
    {
     "id": "stack",
     "label": "Jars together"
+   },
+   {
+    "id": "label",
+    "label": "Printed label"
    }
   ]
  },
@@ -169,7 +149,7 @@
    "width": 569,
    "height": 584
   },
-  "film": true,
+  "film": false,
   "views": [
    {
     "id": "lid",
@@ -184,8 +164,8 @@
     "label": "Jars together"
    },
    {
-    "id": "pile",
-    "label": "A pile of jars"
+    "id": "label",
+    "label": "Printed label"
    }
   ]
  },
@@ -196,23 +176,19 @@
    "width": 307,
    "height": 900
   },
-  "film": true,
+  "film": false,
   "views": [
    {
     "id": "front",
     "label": "Front"
    },
    {
-    "id": "detail",
-    "label": "Label close-up"
-   },
-   {
     "id": "back",
     "label": "Back label"
    },
    {
-    "id": "group",
-    "label": "Bottles together"
+    "id": "label",
+    "label": "Printed label"
    }
   ]
  },
@@ -223,19 +199,15 @@
    "width": 321,
    "height": 900
   },
-  "film": true,
+  "film": false,
   "views": [
    {
     "id": "front",
     "label": "Front"
    },
    {
-    "id": "detail",
-    "label": "Label close-up"
-   },
-   {
-    "id": "group",
-    "label": "Bottles together"
+    "id": "label",
+    "label": "Printed label"
    }
   ]
  },
@@ -246,23 +218,19 @@
    "width": 278,
    "height": 749
   },
-  "film": true,
+  "film": false,
   "views": [
    {
     "id": "front",
     "label": "Front"
    },
    {
-    "id": "detail",
-    "label": "Label close-up"
-   },
-   {
     "id": "back",
     "label": "Back label"
    },
    {
-    "id": "group",
-    "label": "Bottles together"
+    "id": "label",
+    "label": "Printed label"
    }
   ]
  },
@@ -273,23 +241,15 @@
    "width": 271,
    "height": 900
   },
-  "film": true,
+  "film": false,
   "views": [
    {
     "id": "front",
     "label": "Front"
    },
    {
-    "id": "detail",
-    "label": "Label close-up"
-   },
-   {
-    "id": "group",
-    "label": "Three bottles"
-   },
-   {
-    "id": "four",
-    "label": "Four bottles"
+    "id": "label",
+    "label": "Printed label"
    }
   ]
  },
@@ -300,23 +260,19 @@
    "width": 374,
    "height": 900
   },
-  "film": true,
+  "film": false,
   "views": [
    {
     "id": "front",
     "label": "Front"
    },
    {
-    "id": "detail",
-    "label": "Label close-up"
-   },
-   {
     "id": "back",
     "label": "Back label"
    },
    {
-    "id": "group",
-    "label": "Bottles together"
+    "id": "label",
+    "label": "Printed label"
    }
   ]
  },
@@ -327,23 +283,19 @@
    "width": 381,
    "height": 900
   },
-  "film": true,
+  "film": false,
   "views": [
    {
     "id": "front",
     "label": "Front"
    },
    {
-    "id": "detail",
-    "label": "Label close-up"
-   },
-   {
     "id": "back",
     "label": "Back label"
    },
    {
-    "id": "group",
-    "label": "Bottles together"
+    "id": "label",
+    "label": "Printed label"
    }
   ]
  },
@@ -354,23 +306,19 @@
    "width": 374,
    "height": 900
   },
-  "film": true,
+  "film": false,
   "views": [
    {
     "id": "front",
     "label": "Front"
    },
    {
-    "id": "detail",
-    "label": "Label close-up"
-   },
-   {
     "id": "back",
     "label": "Back label"
    },
    {
-    "id": "group",
-    "label": "Bottles together"
+    "id": "label",
+    "label": "Printed label"
    }
   ]
  },
@@ -381,23 +329,19 @@
    "width": 314,
    "height": 900
   },
-  "film": true,
+  "film": false,
   "views": [
    {
     "id": "front",
     "label": "Front"
    },
    {
-    "id": "detail",
-    "label": "Label close-up"
-   },
-   {
     "id": "back",
     "label": "Back label"
    },
    {
-    "id": "group",
-    "label": "Bottles together"
+    "id": "label",
+    "label": "Printed label"
    }
   ]
  },
@@ -408,23 +352,19 @@
    "width": 360,
    "height": 900
   },
-  "film": true,
+  "film": false,
   "views": [
    {
     "id": "front",
     "label": "Front"
    },
    {
-    "id": "detail",
-    "label": "Label close-up"
-   },
-   {
     "id": "back",
     "label": "Back label"
    },
    {
-    "id": "group",
-    "label": "Bottles together"
+    "id": "label",
+    "label": "Printed label"
    }
   ]
  },
@@ -435,23 +375,19 @@
    "width": 305,
    "height": 900
   },
-  "film": true,
+  "film": false,
   "views": [
    {
     "id": "front",
     "label": "Front"
    },
    {
-    "id": "detail",
-    "label": "Label close-up"
-   },
-   {
     "id": "back",
     "label": "Back label"
    },
    {
-    "id": "group",
-    "label": "Bottles together"
+    "id": "label",
+    "label": "Printed label"
    }
   ]
  },
@@ -462,23 +398,19 @@
    "width": 364,
    "height": 900
   },
-  "film": true,
+  "film": false,
   "views": [
    {
     "id": "front",
     "label": "Front"
    },
    {
-    "id": "detail",
-    "label": "Label close-up"
-   },
-   {
     "id": "back",
     "label": "Back label"
    },
    {
-    "id": "group",
-    "label": "Bottles together"
+    "id": "label",
+    "label": "Printed label"
    }
   ]
  },
@@ -486,10 +418,10 @@
   "bg": "#5B49AC",
   "main": "front",
   "cutout": {
-   "width": 900,
-   "height": 714
+   "width": 700,
+   "height": 571
   },
-  "film": true,
+  "film": false,
   "views": [
    {
     "id": "front",
@@ -498,10 +430,6 @@
    {
     "id": "tag",
     "label": "Tied and tagged"
-   },
-   {
-    "id": "angle",
-    "label": "From the side"
    }
   ]
  },
@@ -509,10 +437,10 @@
   "bg": "#2E5A50",
   "main": "tag",
   "cutout": {
-   "width": 403,
-   "height": 589
+   "width": 575,
+   "height": 676
   },
-  "film": true,
+  "film": false,
   "views": [
    {
     "id": "tag",
@@ -521,18 +449,6 @@
    {
     "id": "tag75",
     "label": "75 g bar"
-   },
-   {
-    "id": "angle",
-    "label": "100 g from the side"
-   },
-   {
-    "id": "group",
-    "label": "100 g bars"
-   },
-   {
-    "id": "group75",
-    "label": "75 g bars"
    }
   ]
  },
@@ -540,10 +456,10 @@
   "bg": "#A3B383",
   "main": "tag",
   "cutout": {
-   "width": 389,
-   "height": 710
+   "width": 525,
+   "height": 737
   },
-  "film": true,
+  "film": false,
   "views": [
    {
     "id": "tag",
@@ -559,18 +475,14 @@
   "bg": "#A8764A",
   "main": "tag",
   "cutout": {
-   "width": 716,
-   "height": 900
+   "width": 583,
+   "height": 756
   },
-  "film": true,
+  "film": false,
   "views": [
    {
     "id": "tag",
     "label": "Tied and tagged"
-   },
-   {
-    "id": "side",
-    "label": "One bar"
    },
    {
     "id": "group",
@@ -582,18 +494,18 @@
   "bg": "#94B3C8",
   "main": "tag",
   "cutout": {
-   "width": 310,
-   "height": 449
+   "width": 610,
+   "height": 843
   },
-  "film": true,
+  "film": false,
   "views": [
    {
     "id": "tag",
-    "label": "Tied and tagged"
+    "label": "100 g bar"
    },
    {
-    "id": "group",
-    "label": "From above"
+    "id": "tag50",
+    "label": "50 g bar"
    }
   ]
  },
@@ -601,22 +513,14 @@
   "bg": "#5E3523",
   "main": "front",
   "cutout": {
-   "width": 748,
-   "height": 526
+   "width": 722,
+   "height": 485
   },
-  "film": true,
+  "film": false,
   "views": [
    {
     "id": "front",
     "label": "Front"
-   },
-   {
-    "id": "group",
-    "label": "Three bars"
-   },
-   {
-    "id": "side",
-    "label": "The two layers"
    }
   ]
  },
@@ -624,18 +528,14 @@
   "bg": "#93352A",
   "main": "front",
   "cutout": {
-   "width": 452,
-   "height": 445
+   "width": 614,
+   "height": 615
   },
-  "film": true,
+  "film": false,
   "views": [
    {
     "id": "front",
     "label": "Front"
-   },
-   {
-    "id": "angle",
-    "label": "From the side"
    }
   ]
  },
@@ -643,10 +543,10 @@
   "bg": "#4A6A3B",
   "main": "front",
   "cutout": {
-   "width": 376,
-   "height": 385
+   "width": 537,
+   "height": 561
   },
-  "film": true,
+  "film": false,
   "views": [
    {
     "id": "front",
@@ -655,22 +555,6 @@
    {
     "id": "front65",
     "label": "65 g bar"
-   },
-   {
-    "id": "angle",
-    "label": "75 g from the side"
-   },
-   {
-    "id": "angle65",
-    "label": "65 g from the side"
-   },
-   {
-    "id": "group",
-    "label": "75 g bars"
-   },
-   {
-    "id": "group65",
-    "label": "65 g bars"
    }
   ]
  },
@@ -681,7 +565,7 @@
    "width": 612,
    "height": 900
   },
-  "film": true,
+  "film": false,
   "views": [
    {
     "id": "green",
@@ -692,8 +576,8 @@
     "label": "Amber"
    },
    {
-    "id": "dark",
-    "label": "Dark"
+    "id": "purple",
+    "label": "Purple"
    }
   ]
  },
@@ -704,11 +588,11 @@
    "width": 900,
    "height": 515
   },
-  "film": true,
+  "film": false,
   "views": [
    {
     "id": "group",
-    "label": "Bars together"
+    "label": "The bar"
    }
   ]
  },
@@ -719,11 +603,121 @@
    "width": 900,
    "height": 462
   },
-  "film": true,
+  "film": false,
   "views": [
    {
     "id": "group",
-    "label": "Bars together"
+    "label": "The bar"
+   }
+  ]
+ },
+ "dhanthapala": {
+  "bg": "#5C3C78",
+  "main": "front",
+  "cutout": {
+   "width": 527,
+   "height": 741
+  },
+  "film": false,
+  "views": [
+   {
+    "id": "front",
+    "label": "Tied and tagged"
+   },
+   {
+    "id": "bar",
+    "label": "The bar"
+   }
+  ]
+ },
+ "uluva": {
+  "bg": "#B59457",
+  "main": "front",
+  "cutout": {
+   "width": 665,
+   "height": 671
+  },
+  "film": false,
+  "views": [
+   {
+    "id": "front",
+    "label": "The bar"
+   }
+  ]
+ },
+ "shankupushpam-facewash": {
+  "bg": "#CED5EF",
+  "main": "front",
+  "cutout": {
+   "width": 208,
+   "height": 678
+  },
+  "film": false,
+  "views": [
+   {
+    "id": "front",
+    "label": "Front"
+   },
+   {
+    "id": "back",
+    "label": "Back label"
+   }
+  ]
+ },
+ "strawberry-perfume": {
+  "bg": "#F7D0D4",
+  "main": "front",
+  "cutout": {
+   "width": 584,
+   "height": 584
+  },
+  "film": false,
+  "views": [
+   {
+    "id": "front",
+    "label": "Lid label"
+   },
+   {
+    "id": "label",
+    "label": "Printed label"
+   }
+  ]
+ },
+ "white-oud-perfume": {
+  "bg": "#EBD8AE",
+  "main": "front",
+  "cutout": {
+   "width": 584,
+   "height": 584
+  },
+  "film": false,
+  "views": [
+   {
+    "id": "front",
+    "label": "Lid label"
+   },
+   {
+    "id": "label",
+    "label": "Printed label"
+   }
+  ]
+ },
+ "midnight-brew-perfume": {
+  "bg": "#DDC6B5",
+  "main": "front",
+  "cutout": {
+   "width": 584,
+   "height": 584
+  },
+  "film": false,
+  "views": [
+   {
+    "id": "front",
+    "label": "Lid label"
+   },
+   {
+    "id": "label",
+    "label": "Printed label"
    }
   ]
  }

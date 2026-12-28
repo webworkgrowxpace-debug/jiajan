@@ -1,18 +1,25 @@
 import { HOUSE, PRODUCTS, bySlug, hasPhoto } from './catalog.js'
 import { fullName, lowest, rupees } from '../lib/order.js'
 
-const ORDER = `Order on WhatsApp: ${HOUSE.phoneDisplay}.`
+const ORDER = 'Order online with Razorpay UPI & cards or Cash on Delivery. Shipped across India from Perumbavoor.'
 
 // Title, description and share picture of each page. The build and the app both use this.
 export function pageInfo(path) {
   const product = path.startsWith('/product/') ? bySlug(path.slice(9)) : undefined
   if (product) {
     const price = lowest(product)
-    const cost = price === Infinity ? '' : `${product.variants.length > 1 ? ' from' : ''} ${rupees(price)}`
-    const sizes = product.variants.map((v) => v.weight).join(' or ')
+    const cost = price === Infinity ? '' : `${product.variants.length > 1 ? 'from ' : ''}${rupees(price)}`
+    const sizes = product.variants.map((v) => v.weight).join(' / ')
+    const highlights = (product.claims || []).slice(0, 3).join(' · ')
+    const extra = product.about || highlights
+    const descParts = [
+      product.tagline,
+      extra,
+      `${sizes}${cost ? ` · ${cost}` : ''}. Handmade by ${HOUSE.brand} in Perumbavoor. ${ORDER}`,
+    ].filter(Boolean)
     return {
-      title: `${fullName(product)} · ${HOUSE.brand}`,
-      description: `${product.tagline} ${fullName(product)}, ${sizes}${cost && `,${cost}`}. Handmade by ${HOUSE.brand} in Perumbavoor, Kerala. ${ORDER}`,
+      title: `${fullName(product)}${cost ? ` — ${cost}` : ''} (${sizes}) · ${HOUSE.brand}`,
+      description: descParts.join(' ').slice(0, 280),
       image: hasPhoto(product) ? `/media/products/${product.slug}/jiajan-${product.slug}-share.jpg` : '/media/scenes/jiajan-share.jpg',
     }
   }
@@ -27,6 +34,28 @@ export function pageInfo(path) {
     return {
       title: `${HOUSE.brand} · Handmade herbal care from Kerala`,
       description: `Herbal soaps, shampoos, lip tints, solid perfumes and home care, made by hand at home in Perumbavoor, Kerala. ${ORDER}`,
+      image: '/media/scenes/jiajan-share.jpg',
+    }
+  }
+  if (path === '/account') {
+    return {
+      title: `Your account · ${HOUSE.brand}`,
+      description: `Sign in, manage your saved delivery address & PIN code, and view your ${HOUSE.brand} orders.`,
+      image: '/media/scenes/jiajan-share.jpg',
+    }
+  }
+  if (path === '/admin') {
+    return {
+      title: `Admin · ${HOUSE.brand}`,
+      description: `Manage ${HOUSE.brand} products, weights, prices, orders and Shiprocket settings.`,
+      image: '/media/scenes/jiajan-share.jpg',
+    }
+  }
+  if (path.startsWith('/order/')) {
+    const orderNum = decodeURIComponent(path.slice(7))
+    return {
+      title: `Order #${orderNum} · ${HOUSE.brand}`,
+      description: `Order receipt, live courier tracking, and delivery details for ${HOUSE.brand} order #${orderNum}.`,
       image: '/media/scenes/jiajan-share.jpg',
     }
   }

@@ -1,0 +1,23 @@
+# JiaJan Hostinger Apache / LiteSpeed Rules
+Options -Indexes
+RewriteEngine On
+
+# Block direct HTTP access to env/config/internal PHP helper files
+<FilesMatch "(^\.env|\.env$|\.sql$|^(config|db|flow|shiprocket|whatsapp|mailer)\.php$)">
+  Require all denied
+</FilesMatch>
+
+# Let /api/*.php run directly as PHP endpoints
+RewriteCond %{REQUEST_URI} ^/api/
+RewriteRule ^ - [L]
+
+# Dynamic Open Graph / WhatsApp preview tags (absolute https:// og:image + live price) for product pages
+RewriteRule ^product/([a-z0-9-]+)/?$ share.php?slug=$1 [L,QSA]
+
+# Serve existing static files, pre-rendered HTML folders, and media directly
+RewriteCond %{REQUEST_FILENAME} -f [OR]
+RewriteCond %{REQUEST_FILENAME} -d
+RewriteRule ^ - [L]
+
+# Fallback SPA routes (/account, /admin, /order/<orderNumber>) to index.html
+RewriteRule ^ index.html [L]

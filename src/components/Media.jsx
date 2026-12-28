@@ -15,12 +15,13 @@ function NoPhoto({ product }) {
 export function Shot({ product, view, sizes, alt, eager = false, className }) {
   const picture = viewOf(product, view)
   if (!picture) return <NoPhoto product={product} />
-  const at = (size) => url(product.slug, picture.id, size)
+  const src960 = picture.url960 || url(product.slug, picture.id, 960)
+  const src480 = picture.url480 || url(product.slug, picture.id, 480)
   return (
     <img
       className={className}
-      src={at(960)}
-      srcSet={`${at(480)} 480w, ${at(960)} 960w`}
+      src={src960}
+      srcSet={`${src480} 480w, ${src960} 960w`}
       sizes={sizes}
       width="960"
       height="1200"

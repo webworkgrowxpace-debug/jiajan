@@ -1,15 +1,15 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
-import { SKUS } from '../data/catalog'
+import { useCatalog } from './catalogStore'
 
 const KEY = 'jiajan_atelier_bag_v2'
 export const MAX = 25
 const BagContext = createContext(null)
 
-function load() {
+function load(skus) {
   try {
     const saved = JSON.parse(window.localStorage.getItem(KEY)) || {}
     return Object.fromEntries(
-      Object.entries(saved).filter(([sku, qty]) => SKUS[sku] && Number.isInteger(qty) && qty > 0 && qty <= MAX),
+      Object.entries(saved).filter(([sku, qty]) => skus[sku] && Number.isInteger(qty) && qty > 0 && qty <= MAX),
     )
   } catch {
     return {}
@@ -17,7 +17,8 @@ function load() {
 }
 
 export function BagProvider({ children }) {
-  const [quantities, setQuantities] = useState(load)
+  const { skus } = useCatalog()
+  const [quantities, setQuantities] = useState(() => load(skus))
   const [toast, setToast] = useState(null)
   const timer = useRef(null)
 
@@ -39,17 +40,21 @@ export function BagProvider({ children }) {
   }, [])
 
   const add = useCallback((sku) => {
-    const { product, variant } = SKUS[sku]
+    const entry = skus[sku]
+    if (!entry) return
+    const { product, variant } = entry
     setQuantities((current) => ({ ...current, [sku]: Math.min(MAX, (current[sku] || 0) + 1) }))
     setToast(`${product.name}, ${variant.weight}, is in your bag`)
     window.clearTimeout(timer.current)
     timer.current = window.setTimeout(() => setToast(null), 2600)
-  }, [])
+  }, [skus])
 
   const clear = useCallback(() => setQuantities({}), [])
 
   const value = useMemo(() => {
-    const lines = Object.entries(quantities).map(([sku, qty]) => ({ ...SKUS[sku], sku, qty }))
+    const lines = Object.entries(quantities)
+      .filter(([sku]) => Boolean(skus[sku]))
+      .map(([sku, qty]) => ({ ...skus[sku], sku, qty }))
     return {
       lines,
       count: lines.reduce((sum, line) => sum + line.qty, 0),
@@ -61,7 +66,7 @@ export function BagProvider({ children }) {
       clear,
       toast,
     }
-  }, [quantities, add, setQty, clear, toast])
+  }, [quantities, skus, add, setQty, clear, toast])
 
   return <BagContext.Provider value={value}>{children}</BagContext.Provider>
 }

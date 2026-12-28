@@ -1,31 +1,41 @@
-import { useEffect, useRef } from 'react'
+import { useEffect } from 'react'
 import { CloseIcon } from './Icons'
 
-export function Dialog({ open, onClose, title, className, children }) {
-  const ref = useRef(null)
-
+export function Dialog({ open, onClose, title, className = '', children }) {
   useEffect(() => {
-    const dialog = ref.current
-    if (open && !dialog.open) dialog.showModal()
-    if (!open && dialog.open) dialog.close()
-  }, [open])
+    if (!open) return undefined
+    const onKey = (event) => {
+      if (event.key === 'Escape') onClose()
+    }
+    const prevOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    window.addEventListener('keydown', onKey)
+    return () => {
+      document.body.style.overflow = prevOverflow
+      window.removeEventListener('keydown', onKey)
+    }
+  }, [open, onClose])
+
+  if (!open) return null
 
   return (
-    <dialog
-      ref={ref}
-      className={`dialog ${className}`}
-      aria-label={title}
-      onCancel={(event) => { event.preventDefault(); onClose() }}
-      onClick={(event) => { if (event.target === ref.current) onClose() }}
+    <div
+      className="dialog-backdrop"
+      onClick={(event) => { if (event.target === event.currentTarget) onClose() }}
     >
-      {open && (
-        <>
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+        className={`dialog ${className}`}
+      >
+        <div className="dialog-top">
           <button type="button" className="icon-btn dialog-close" onClick={onClose} aria-label="Close">
             <CloseIcon />
           </button>
-          <div className="dialog-panel">{children}</div>
-        </>
-      )}
-    </dialog>
+        </div>
+        <div className="dialog-panel">{children}</div>
+      </div>
+    </div>
   )
 }

@@ -1,13 +1,14 @@
-import { useEffect, useRef, useState } from 'react'
-import { HOUSE, PRODUCTS, RANGES, SHADES, bySlug, hasPhoto, inRange, photoFirst } from '../data/catalog'
-import { ROOM, STAGE, stagePicture } from '../data/stage'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { HOUSE, RANGES, hasPhoto, photoFirst } from '../data/catalog'
+import { FIRST, FRONT_SIZES, STAGE } from '../data/stage'
 import { useBag } from '../lib/bag'
+import { useCatalog } from '../lib/catalogStore'
 import { fullName, lowest, orderRows, rupees } from '../lib/order'
 import { Link } from '../lib/router'
 import { AddControl, Price } from '../components/Controls'
 import { Cutout, Film, Shot } from '../components/Media'
 import { ProductCard } from '../components/ProductCard'
-import { PauseIcon, PlayIcon } from '../components/Icons'
+import { BackIcon, NextIcon, PauseIcon, PlayIcon } from '../components/Icons'
 import { Satin } from '../components/Satin'
 
 const plainName = (product) => product.short || product.name
@@ -17,58 +18,53 @@ const fromPrice = (product) => {
   return product.variants.some((v) => v.price !== price) ? `From ${rupees(price)}` : rupees(price)
 }
 
-const LAID = STAGE.map((item) => ({ ...item, product: bySlug(item.slug) }))
-const FIRST = LAID.findIndex((item) => item.slug === 'chembarathi-shampoo')
-
-// The cutout carries its own shadow, so the picture is a little larger than the product. The link is only the product.
-function Lying({ item, on, onPick }) {
-  const { product, cut: [w, h], x, y, turn } = item
-  const timer = useRef(0)
-  const [there, setThere] = useState(false)
-  const room = ROOM * Math.max(w, h)
-
-  useEffect(() => () => clearTimeout(timer.current), [])
-
-  return (
-    <Link
-      to={`/product/${product.slug}`}
-      aria-label={fullName(product)}
-      className={`${there ? 'is-there' : ''} ${on ? 'is-on' : ''}`}
-      style={{ left: `${x}%`, top: `${y}%`, height: `${item.h}%`, aspectRatio: `${w} / ${h}`, rotate: `${turn}deg`, borderRadius: item.oval ? '50%' : undefined }}
-      // A mouse on the way picks the product. A click or a tap opens its page.
-      onPointerEnter={(e) => { if (e.pointerType === 'mouse') timer.current = setTimeout(onPick, 110) }}
-      onPointerLeave={() => clearTimeout(timer.current)}
-      onFocus={onPick}
-    >
-      <img
-        // The picture may have arrived before this code did.
-        ref={(img) => { if (img?.complete) setThere(true) }}
-        {...stagePicture(item)} alt="" width={Math.round(w + 2 * room)} height={Math.round(h + 2 * room)} style={{ left: `${(-100 * room) / w}%`, top: `${(-100 * room) / h}%`, width: `${100 + (200 * room) / w}%` }} fetchPriority="high" decoding="sync" draggable="false" onLoad={() => setThere(true)} onError={() => setThere(true)} />
-    </Link>
-  )
-}
-
+// One arched window with the product in it, its neighbours half behind it. They move along by themselves.
 function Opening() {
-  const [at, setAt] = useState(FIRST)
+  const { products, bySlug } = useCatalog()
+  const laid = useMemo(
+    () => STAGE.map((item) => ({ ...item, product: bySlug(item.slug) })).filter((i) => i.product && hasPhoto(i.product)),
+    [bySlug],
+  )
+  const count = laid.length
+  const [at, setAt] = useState(() => Math.max(0, laid.findIndex((item) => item.slug === FIRST)))
   const [auto, setAuto] = useState(() => !window.matchMedia('(prefers-reduced-motion: reduce)').matches)
   const [held, setHeld] = useState(false)
   const section = useRef(null)
-  const { product, cloth } = LAID[at]
+  const touch = useRef(null)
+  const now = count ? at % count : 0
+  const current = laid[now]
+  const cloth = current?.cloth || '#43367F'
 
-  // Every few seconds the next product comes forward. Not while someone is looking at one, or the hero is out of sight.
+  // Every change starts the wait again, so nothing moves right after a tap.
   useEffect(() => {
-    if (!auto || held) return undefined
+    if (!auto || held || count < 2) return undefined
     const timer = setInterval(() => {
-      if (!document.hidden && section.current.getBoundingClientRect().bottom > 120) setAt((i) => (i + 1) % LAID.length)
-    }, 4200)
+      if (!document.hidden && section.current?.getBoundingClientRect().bottom > 120) setAt((now + 1) % count)
+    }, 4600)
     return () => clearInterval(timer)
-  }, [auto, held])
+  }, [auto, held, count, now])
+
+  const step = (by) => setAt((now + by + count) % count)
+  // 0 is in front, 1 and -1 stand beside it, everything else waits behind.
+  const place = (i) => {
+    const ahead = (i - now + count) % count
+    return Math.max(-2, Math.min(2, ahead > count / 2 ? ahead - count : ahead))
+  }
 
   const hold = {
     onPointerEnter: (e) => { if (e.pointerType === 'mouse') setHeld(true) },
     onPointerLeave: (e) => { if (e.pointerType === 'mouse') setHeld(false) },
-    onFocus: () => setHeld(true),
+    onFocus: (e) => { if (e.target.matches(':focus-visible')) setHeld(true) },
     onBlur: () => setHeld(false),
+  }
+  const swipe = {
+    onPointerDown: (e) => { touch.current = e.pointerType === 'mouse' ? null : e.clientX },
+    onPointerUp: (e) => {
+      const moved = touch.current === null ? 0 : e.clientX - touch.current
+      touch.current = null
+      if (Math.abs(moved) > 36) step(moved < 0 ? 1 : -1)
+    },
+    onPointerCancel: () => { touch.current = null },
   }
 
   return (
@@ -77,20 +73,51 @@ function Opening() {
       <div className="wrap opening-grid">
         <div className="opening-copy">
           <h1 id="open-title">Herbal care, made by hand in Kerala</h1>
-          <p className="lede">Soaps, lip tints, shampoos and home care from one house in Perumbavoor. You order on WhatsApp.</p>
-          <Link className="btn btn-light" to="/shop">Shop all {PRODUCTS.length} products</Link>
+          <p className="lede">Soaps, lip tints, hair oils and bath care, made in small batches in Perumbavoor and delivered across India.</p>
+          <Link className="btn btn-light" to="/shop">Shop all {products.length} products</Link>
         </div>
-        <div className="opening-stage" {...hold}>
-          {LAID.map((item, i) => <Lying key={item.slug} item={item} on={i === at} onPick={() => setAt(i)} />)}
-        </div>
-        <div className="opening-now">
-          <button type="button" onClick={() => setAuto(!auto)} aria-label={auto ? 'Stop the products changing' : 'Let the products change'}>
-            {auto ? <PauseIcon /> : <PlayIcon />}
-          </button>
-          <p aria-live={auto && !held ? 'off' : 'polite'} {...hold}>
-            <Link to={`/product/${product.slug}`}>{fullName(product)}</Link>
-          </p>
-        </div>
+
+        {current && (
+          <div className="opening-show" {...hold}>
+            <div className="arches" {...swipe}>
+              {laid.map(({ slug, product }, i) => {
+                const spot = place(i)
+                return (
+                  <Link
+                    key={slug}
+                    to={`/product/${slug}`}
+                    className="arch"
+                    data-place={spot}
+                    style={{ '--bg': product.media.bg }}
+                    aria-label={fullName(product)}
+                    aria-hidden={spot !== 0 || undefined}
+                    tabIndex={spot === 0 ? undefined : -1}
+                    draggable="false"
+                    onClick={(e) => {
+                      // One that stands beside comes to the front first.
+                      if (spot === 0) return
+                      e.preventDefault()
+                      setAt(i)
+                    }}
+                  >
+                    <Shot product={product} view={product.media.main} alt="" sizes={FRONT_SIZES} eager={slug === FIRST} />
+                  </Link>
+                )
+              })}
+            </div>
+            <div className="opening-now">
+              <Link className="opening-name" key={current.slug} to={`/product/${current.slug}`} aria-live={auto && !held ? 'off' : 'polite'}>
+                <strong>{plainName(current.product)}</strong>
+                <span>{RANGES.find((r) => r.id === current.product.range)?.name}</span>
+              </Link>
+              <button type="button" className="opening-ctrl" onClick={() => step(-1)} aria-label="Previous product"><BackIcon /></button>
+              <button type="button" className="opening-ctrl" onClick={() => setAuto(!auto)} aria-label={auto ? 'Pause the products' : 'Play the products'}>
+                {auto ? <PauseIcon /> : <PlayIcon />}
+              </button>
+              <button type="button" className="opening-ctrl" onClick={() => step(1)} aria-label="Next product"><NextIcon /></button>
+            </div>
+          </div>
+        )}
       </div>
     </section>
   )
@@ -106,6 +133,7 @@ const FOLDED = {
 }
 
 function Ranges() {
+  const { bySlug, inRange } = useCatalog()
   return (
     <section className="ranges" aria-labelledby="ranges-title">
       <h2 id="ranges-title" className="wrap">What are you looking for?</h2>
@@ -119,7 +147,7 @@ function Ranges() {
                   <strong>{range.name}</strong>
                   <span className="fold-text">{range.text}. {list.length} in all, from {rupees(Math.min(...list.map(lowest)))}.</span>
                   <span className="fold-pics" aria-hidden="true">
-                    {FOLDED[range.id].map((slug) => <Cutout key={slug} product={bySlug(slug)} />)}
+                    {FOLDED[range.id].map((slug) => bySlug(slug)).filter(Boolean).map((p) => <Cutout key={p.slug} product={p} />)}
                   </span>
                 </span>
               </Link>
@@ -131,19 +159,23 @@ function Ranges() {
   )
 }
 
-const PLANTS = [...new Set(PRODUCTS.flatMap((p) => p.plants))]
-  .map((name) => [name, photoFirst(PRODUCTS.filter((p) => p.plants.includes(name)))])
-  .sort((a, b) => b[1].length - a[1].length)
-
 function Plants() {
+  const { products } = useCatalog()
+  const plants = useMemo(
+    () =>
+      [...new Set(products.flatMap((p) => p.plants || []))]
+        .map((name) => [name, photoFirst(products.filter((p) => (p.plants || []).includes(name)))])
+        .sort((a, b) => b[1].length - a[1].length),
+    [products],
+  )
   const [pick, setPick] = useState(0)
-  const [name, list] = PLANTS[pick]
+  const [name, list] = plants[pick] || plants[0] || ['', []]
   return (
     <section className="plants" aria-labelledby="plants-title">
       <div className="wrap">
         <h2 id="plants-title">Choose by what goes in</h2>
         <div className="plants-words" role="group" aria-label="Ingredient">
-          {PLANTS.map(([plant], i) => (
+          {plants.map(([plant], i) => (
             <button key={plant} type="button" aria-pressed={i === pick} onClick={() => setPick(i)}>{plant}</button>
           ))}
         </div>
@@ -158,10 +190,12 @@ function Plants() {
   )
 }
 
-const SOAPS = ['coffee-honey', 'shankupushpam', 'papaya', 'neem-kasthurimanjal', 'charcoal', 'redsandal-almond', 'baby-care', 'sandal-multani', 'aloe-goat-milk', 'ramacham'].map(bySlug).filter(hasPhoto)
+const SOAP_STRIP_SLUGS = ['coffee-honey', 'shankupushpam', 'papaya', 'neem-kasthurimanjal', 'charcoal', 'redsandal-almond', 'baby-care', 'sandal-multani', 'aloe-goat-milk', 'ramacham']
 
 // Wide screens: strips of satin, one open. Phones: a row to swipe.
 function Soaps() {
+  const { bySlug, inRange } = useCatalog()
+  const soaps = useMemo(() => SOAP_STRIP_SLUGS.map(bySlug).filter((p) => p && hasPhoto(p)), [bySlug])
   const [open, setOpen] = useState(0)
   return (
     <section className="soaps" aria-labelledby="soaps-title">
@@ -170,7 +204,7 @@ function Soaps() {
         <Link to="/shop?c=soap">See all soaps</Link>
       </div>
       <ul className="strips">
-        {SOAPS.map((product, i) => (
+        {soaps.map((product, i) => (
           <li key={product.slug} className={i === open ? 'is-open' : undefined} onPointerEnter={(e) => { if (e.pointerType === 'mouse') setOpen(i) }} data-product>
             <Link
               to={`/product/${product.slug}`}
@@ -198,15 +232,17 @@ function Soaps() {
 }
 
 function Shades() {
+  const { shades, bySlug } = useCatalog()
   const [slug, setSlug] = useState('classic-red')
-  const product = bySlug(slug)
+  const product = bySlug(slug) || shades[0]
+  if (!product) return null
   const [variant] = product.variants
   return (
     <section className="shades wrap" aria-labelledby="shades-title" data-product>
       <div className="shades-list">
         <h2 id="shades-title">Find your shade</h2>
         <div role="group" aria-label="Shade">
-          {SHADES.map((shade) => (
+          {shades.map((shade) => (
             <button key={shade.slug} type="button" aria-pressed={shade.slug === slug} style={{ '--shade': shade.color }} onClick={() => setSlug(shade.slug)}>
               <i aria-hidden="true" />
               {shade.name}
@@ -233,10 +269,12 @@ function Shades() {
 }
 
 function Hibiscus() {
+  const { bySlug } = useCatalog()
   const product = bySlug('chembarathi-shampoo')
+  if (!product) return null
   return (
     <section className="hibiscus satin" style={{ '--c': '#7C1A24' }} aria-labelledby="hibiscus-title">
-      <Film product={product} />
+      {product.media.film ? <Film product={product} /> : <Shot product={product} view={product.media.main} sizes="(min-width: 900px) 45vw, 100vw" />}
       <div className="hibiscus-copy">
         <h2 id="hibiscus-title">Hibiscus, for hair that breaks and falls</h2>
         <p className="lede">Chembarathi is the Malayalam word for hibiscus. It goes into the shampoo with aloe vera, tea tree oil and vitamin E.</p>
@@ -253,6 +291,7 @@ function Hibiscus() {
 }
 
 function Perfume() {
+  const { inRange } = useCatalog()
   return (
     <section className="perfume" aria-labelledby="perfume-title">
       <div className="wrap perfume-head">
@@ -286,12 +325,14 @@ const DOSES = [
 ]
 
 function Doses() {
+  const { bySlug } = useCatalog()
   return (
     <section className="doses wrap" aria-labelledby="doses-title">
       <h2 id="doses-title">How much to use at home</h2>
       <ul>
         {DOSES.map(([slug, amount, text]) => {
           const product = bySlug(slug)
+          if (!product) return null
           return (
             <li key={slug}>
               <Link to={`/product/${slug}`}>
@@ -307,30 +348,35 @@ function Doses() {
   )
 }
 
-const SAMPLE = [
-  { product: bySlug('magic-hair-oil'), variant: bySlug('magic-hair-oil').variants[0], qty: 1 },
-  { product: bySlug('aloe-goat-milk'), variant: bySlug('aloe-goat-milk').variants[0], qty: 2 },
-]
-
 function Ordering() {
   const { lines } = useBag()
+  const { bySlug } = useCatalog()
+  const sample = useMemo(() => {
+    const a = bySlug('magic-hair-oil')
+    const b = bySlug('aloe-goat-milk')
+    return [
+      a && { product: a, variant: a.variants[0], qty: 1 },
+      b && { product: b, variant: b.variants[0], qty: 2 },
+    ].filter(Boolean)
+  }, [bySlug])
   const mine = lines.length > 0
   return (
     <section className="ordering" aria-labelledby="order-title">
       <div className="wrap">
         <div>
-          <h2 id="order-title">Your order is one WhatsApp message</h2>
+          <h2 id="order-title">Simple online checkout, delivered across India</h2>
           <ol>
-            <li><strong>Fill your bag.</strong> Nothing is paid on this site.</li>
-            <li><strong>Add your name, town and PIN code.</strong></li>
-            <li><strong>Press send in WhatsApp.</strong> You agree payment and delivery with JiaJan in the chat.</li>
+            <li><strong>Fill your bag.</strong> Every batch is handmade in Perumbavoor, Kerala.</li>
+            <li><strong>Enter your PIN code.</strong> See your exact courier fee and estimated delivery date instantly.</li>
+            <li><strong>Pay securely with Razorpay or COD.</strong> Pay via UPI, card or netbanking — or choose Cash on Delivery — and track pickup from your account.</li>
           </ol>
         </div>
         <figure className="chat">
-          <figcaption>{mine ? 'Your message so far' : 'A sample message'}</figcaption>
+          <figcaption>{mine ? 'Your bag summary' : 'Sample checkout'}</figcaption>
           <div className="bubble">
-            <p>Hello {HOUSE.brand}, I would like to order:</p>
-            {orderRows(mine ? lines : SAMPLE).map((row) => <p key={row}>{row.slice(2)}</p>)}
+            <p><strong>{HOUSE.brand} Online Order</strong></p>
+            {orderRows(mine ? lines : sample).map((row) => <p key={row}>{row.slice(2)}</p>)}
+            <p className="meta">Razorpay UPI / Cards · Cash on Delivery · Shiprocket Tracked Courier</p>
           </div>
         </figure>
       </div>

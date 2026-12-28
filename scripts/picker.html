@@ -1,0 +1,613 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>JiaJan · Image Selection Form</title>
+  <style>
+    :root {
+      --bg: #faf7f5;
+      --card: #ffffff;
+      --ink: #2b1613;
+      --muted: #6f5650;
+      --line: #e4d8d4;
+      --wine: #7c1a24;
+      --green: #17653f;
+      --red: #b3261e;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      padding-bottom: 100px;
+    }
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      background: #fff;
+      border-bottom: 1px solid var(--line);
+      padding: 14px 24px;
+    }
+    .head-top {
+      max-width: 1400px;
+      margin: 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    h1 {
+      margin: 0;
+      font-size: 1.35rem;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .sub { color: var(--muted); font-size: 0.88rem; margin: 2px 0 0; }
+    .controls {
+      max-width: 1400px;
+      margin: 12px auto 0;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+    .chip {
+      border: 1px solid var(--line);
+      background: #fff;
+      color: var(--ink);
+      padding: 7px 14px;
+      border-radius: 999px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .chip.active {
+      background: var(--ink);
+      border-color: var(--ink);
+      color: #fff;
+    }
+    .btn {
+      border: 1px solid var(--line);
+      background: #fff;
+      color: var(--ink);
+      padding: 8px 14px;
+      border-radius: 8px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .btn:hover { border-color: var(--ink); }
+    .btn-primary {
+      background: var(--wine);
+      border-color: var(--wine);
+      color: #fff;
+    }
+    .btn-primary:hover { background: #5c0f18; border-color: #5c0f18; }
+    .btn-green {
+      background: var(--green);
+      border-color: var(--green);
+      color: #fff;
+    }
+    .btn-green:hover { background: #104d30; }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    main {
+      max-width: 1400px;
+      margin: 22px auto;
+      padding: 0 24px;
+      display: grid;
+      gap: 28px;
+    }
+    .range-title {
+      font-size: 1.15rem;
+      font-weight: 700;
+      margin: 0 0 12px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .range-dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+    .product-card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 16px;
+      margin-bottom: 16px;
+    }
+    .product-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 14px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid #f0e7e4;
+    }
+    .product-head h3 { margin: 0; font-size: 1.05rem; }
+    .product-meta { font-size: 0.82rem; color: var(--muted); }
+    .product-actions { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+    .mini-btn {
+      font-size: 0.76rem;
+      padding: 4px 10px;
+      border-radius: 6px;
+      border: 1px solid var(--line);
+      background: #faf7f5;
+      cursor: pointer;
+      font-weight: 600;
+    }
+    .mini-btn:hover { border-color: var(--ink); }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+      gap: 14px;
+    }
+    .item {
+      position: relative;
+      border: 2.5px solid var(--green);
+      border-radius: 10px;
+      overflow: hidden;
+      background: #fff;
+      cursor: pointer;
+      transition: transform 0.12s, border-color 0.15s, opacity 0.15s;
+      user-select: none;
+    }
+    .item:hover { transform: translateY(-2px); }
+    .item.removed {
+      border-color: #e2b8b5;
+      opacity: 0.45;
+    }
+    .item.removed .thumb { filter: grayscale(0.75); }
+    .thumb-wrap {
+      position: relative;
+      aspect-ratio: 4 / 5;
+      background: #f3ece9;
+      overflow: hidden;
+    }
+    .thumb {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .check-pill {
+      position: absolute;
+      top: 8px;
+      left: 8px;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 9px;
+      border-radius: 999px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: #fff;
+      background: var(--green);
+      box-shadow: 0 2px 6px rgb(0 0 0 / 0.25);
+    }
+    .item.removed .check-pill { background: var(--red); }
+    .main-pill {
+      position: absolute;
+      top: 8px;
+      right: 8px;
+      padding: 3px 8px;
+      border-radius: 999px;
+      font-size: 0.68rem;
+      font-weight: 700;
+      background: var(--ink);
+      color: #fff;
+      box-shadow: 0 2px 6px rgb(0 0 0 / 0.25);
+    }
+    .item-foot {
+      padding: 8px 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      font-size: 0.8rem;
+    }
+    .item-label {
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .set-main {
+      border: 1px solid var(--line);
+      background: #fff;
+      border-radius: 5px;
+      padding: 2px 6px;
+      font-size: 0.7rem;
+      font-weight: 600;
+      cursor: pointer;
+      flex: none;
+    }
+    .set-main:hover { border-color: var(--ink); }
+    .film-badge {
+      position: absolute;
+      bottom: 8px;
+      right: 8px;
+      background: rgb(28 15 13 / 0.78);
+      color: #fff;
+      font-size: 0.7rem;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 6px;
+    }
+
+    .bar {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 40;
+      background: #fff;
+      border-top: 1px solid var(--line);
+      box-shadow: 0 -6px 24px rgb(43 22 19 / 0.08);
+      padding: 12px 24px;
+    }
+    .bar-inner {
+      max-width: 1400px;
+      margin: 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .stats { font-size: 0.92rem; display: flex; gap: 16px; flex-wrap: wrap; align-items: center; }
+    .keep-count { color: var(--green); font-weight: 700; }
+    .rem-count { color: var(--red); font-weight: 700; }
+    .bar-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+    .toast {
+      position: fixed;
+      top: 86px;
+      right: 24px;
+      z-index: 50;
+      background: var(--ink);
+      color: #fff;
+      padding: 12px 18px;
+      border-radius: 10px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      box-shadow: 0 8px 24px rgb(0 0 0 / 0.25);
+      display: none;
+    }
+    .toast.show { display: block; }
+    .warn {
+      font-size: 0.78rem;
+      color: var(--red);
+      font-weight: 600;
+      margin-left: 8px;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="head-top">
+      <div>
+        <h1>JiaJan · Image Selection Form</h1>
+        <p class="sub">Keep cheyyanda images tick (green) cheyyoo — uncheck (red) cheytha baakki images ellam safe backup eduth remove aakkum.</p>
+      </div>
+      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <button class="btn" id="selectAllBtn" type="button">Select All</button>
+        <button class="btn" id="deselectAllBtn" type="button">Deselect All</button>
+        <a class="btn" href="/shop" target="_blank">Open Shop ↗</a>
+      </div>
+    </div>
+    <div class="controls" id="filterBar"></div>
+  </header>
+
+  <main id="app">Loading products…</main>
+
+  <div class="bar">
+    <div class="bar-inner">
+      <div class="stats">
+        <span>Keeping: <span class="keep-count" id="keepCount">0</span></span>
+        <span>Removing: <span class="rem-count" id="remCount">0</span></span>
+        <span id="zeroWarn" class="warn"></span>
+      </div>
+      <div class="bar-actions">
+        <button class="btn" id="copyBtn" type="button">Copy Selection</button>
+        <button class="btn btn-primary" id="applyBtn" type="button">Apply &amp; Remove Unchecked</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    let DATA = null;
+    let activeRange = 'all';
+    // State: { [slug]: { views: Set(viewId), film: boolean, main: string|null } }
+    const state = {};
+
+    function showToast(msg, ms = 3500) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.classList.add('show');
+      clearTimeout(t._timer);
+      t._timer = setTimeout(() => t.classList.remove('show'), ms);
+    }
+
+    async function load() {
+      const res = await fetch('/__picker/data');
+      DATA = await res.json();
+      for (const p of DATA.products) {
+        state[p.slug] = {
+          views: new Set(p.views.map(v => v.id)),
+          film: Boolean(p.film),
+          main: p.main || (p.views[0] ? p.views[0].id : null),
+        };
+      }
+      renderFilters();
+      render();
+    }
+
+    function renderFilters() {
+      const bar = document.getElementById('filterBar');
+      const items = [{ id: 'all', name: 'All products' }, ...DATA.ranges];
+      bar.innerHTML = items.map(r =>
+        `<button type="button" class="chip ${activeRange === r.id ? 'active' : ''}" data-range="${r.id}">${r.name}</button>`
+      ).join('');
+      bar.querySelectorAll('.chip').forEach(btn => {
+        btn.onclick = () => {
+          activeRange = btn.dataset.range;
+          renderFilters();
+          render();
+        };
+      });
+    }
+
+    function ensureMain(slug) {
+      const st = state[slug];
+      if (!st.views.size) {
+        st.main = null;
+      } else if (!st.main || !st.views.has(st.main)) {
+        const p = DATA.products.find(x => x.slug === slug);
+        const first = p.views.find(v => st.views.has(v.id));
+        st.main = first ? first.id : [...st.views][0];
+      }
+    }
+
+    function updateStats() {
+      let keep = 0, rem = 0, zeroProducts = 0;
+      for (const p of DATA.products) {
+        const st = state[p.slug];
+        for (const v of p.views) {
+          if (st.views.has(v.id)) keep++; else rem++;
+        }
+        if (p.film) {
+          if (st.film) keep++; else rem++;
+        }
+        if (p.views.length > 0 && st.views.size === 0) zeroProducts++;
+      }
+      document.getElementById('keepCount').textContent = keep;
+      document.getElementById('remCount').textContent = rem;
+      document.getElementById('zeroWarn').textContent =
+        zeroProducts > 0 ? `(${zeroProducts} product${zeroProducts > 1 ? 's' : ''} have 0 photos selected)` : '';
+      const applyBtn = document.getElementById('applyBtn');
+      applyBtn.disabled = rem === 0;
+      applyBtn.textContent = rem > 0 ? `Apply & Remove ${rem} Unchecked` : 'No Changes to Apply';
+    }
+
+    function render() {
+      const app = document.getElementById('app');
+      const ranges = activeRange === 'all' ? DATA.ranges : DATA.ranges.filter(r => r.id === activeRange);
+
+      app.innerHTML = ranges.map(range => {
+        const prods = DATA.products.filter(p => p.range === range.id);
+        if (!prods.length) return '';
+        return `
+          <section>
+            <h2 class="range-title">
+              <span class="range-dot" style="background:${range.cloth}"></span>
+              ${range.name} <span style="font-weight:400; color:var(--muted); font-size:0.9rem;">(${prods.length} products)</span>
+            </h2>
+            ${prods.map(p => renderProduct(p)).join('')}
+          </section>
+        `;
+      }).join('');
+
+      bindEvents();
+      updateStats();
+    }
+
+    function renderProduct(p) {
+      const st = state[p.slug];
+      const keptCount = st.views.size + (p.film && st.film ? 1 : 0);
+      const totalCount = p.views.length + (p.film ? 1 : 0);
+      return `
+        <div class="product-card" data-slug="${p.slug}">
+          <div class="product-head">
+            <div>
+              <h3>${p.name}</h3>
+              <div class="product-meta">${p.type} · Keeping ${keptCount}/${totalCount}</div>
+            </div>
+            <div class="product-actions">
+              <button type="button" class="mini-btn" data-all="${p.slug}">Keep all</button>
+              <button type="button" class="mini-btn" data-mainonly="${p.slug}">Main photo only</button>
+              <button type="button" class="mini-btn" data-none="${p.slug}">Uncheck all</button>
+            </div>
+          </div>
+          <div class="grid">
+            ${p.views.map(v => {
+              const kept = st.views.has(v.id);
+              const isMain = st.main === v.id && kept;
+              const src = `/media/products/${p.slug}/jiajan-${p.slug}-${v.id}-480.webp?t=${Date.now()}`;
+              return `
+                <div class="item ${kept ? '' : 'removed'}" data-toggle-view="${p.slug}:${v.id}">
+                  <div class="thumb-wrap" style="background:${p.bg || '#f3ece9'}">
+                    <img class="thumb" src="${src}" alt="${p.name} - ${v.label}" loading="lazy" />
+                    <span class="check-pill">${kept ? '✓ KEEP' : '✕ REMOVE'}</span>
+                    ${isMain ? '<span class="main-pill">MAIN</span>' : ''}
+                  </div>
+                  <div class="item-foot">
+                    <span class="item-label" title="${v.label} (${v.id})">${v.label}</span>
+                    ${kept && !isMain ? `<button type="button" class="set-main" data-set-main="${p.slug}:${v.id}">Set main</button>` : ''}
+                  </div>
+                </div>
+              `;
+            }).join('')}
+            ${p.film ? (() => {
+              const kept = st.film;
+              const poster = `/media/products/${p.slug}/jiajan-${p.slug}-${p.main || p.views[0]?.id}-480.webp`;
+              return `
+                <div class="item ${kept ? '' : 'removed'}" data-toggle-film="${p.slug}">
+                  <div class="thumb-wrap" style="background:${p.bg || '#f3ece9'}">
+                    <video class="thumb" src="/media/products/${p.slug}/jiajan-${p.slug}.mp4" poster="${poster}" muted loop playsinline onmouseover="this.play().catch(()=>{})" onmouseout="this.pause()"></video>
+                    <span class="check-pill">${kept ? '✓ KEEP' : '✕ REMOVE'}</span>
+                    <span class="film-badge">▶ MP4 Film</span>
+                  </div>
+                  <div class="item-foot">
+                    <span class="item-label">Product Film</span>
+                  </div>
+                </div>
+              `;
+            })() : ''}
+          </div>
+        </div>
+      `;
+    }
+
+    function bindEvents() {
+      document.querySelectorAll('[data-toggle-view]').forEach(el => {
+        el.onclick = (e) => {
+          if (e.target.closest('[data-set-main]')) return;
+          const [slug, id] = el.dataset.toggleView.split(':');
+          const st = state[slug];
+          if (st.views.has(id)) st.views.delete(id); else st.views.add(id);
+          ensureMain(slug);
+          render();
+        };
+      });
+      document.querySelectorAll('[data-set-main]').forEach(btn => {
+        btn.onclick = (e) => {
+          e.stopPropagation();
+          const [slug, id] = btn.dataset.setMain.split(':');
+          state[slug].views.add(id);
+          state[slug].main = id;
+          render();
+        };
+      });
+      document.querySelectorAll('[data-toggle-film]').forEach(el => {
+        el.onclick = () => {
+          const slug = el.dataset.toggleFilm;
+          state[slug].film = !state[slug].film;
+          render();
+        };
+      });
+      document.querySelectorAll('[data-all]').forEach(btn => {
+        btn.onclick = () => {
+          const p = DATA.products.find(x => x.slug === btn.dataset.all);
+          state[p.slug].views = new Set(p.views.map(v => v.id));
+          state[p.slug].film = Boolean(p.film);
+          ensureMain(p.slug);
+          render();
+        };
+      });
+      document.querySelectorAll('[data-mainonly]').forEach(btn => {
+        btn.onclick = () => {
+          const p = DATA.products.find(x => x.slug === btn.dataset.mainonly);
+          const m = state[p.slug].main || p.main || p.views[0]?.id;
+          state[p.slug].views = m ? new Set([m]) : new Set();
+          state[p.slug].main = m || null;
+          state[p.slug].film = false;
+          render();
+        };
+      });
+      document.querySelectorAll('[data-none]').forEach(btn => {
+        btn.onclick = () => {
+          const slug = btn.dataset.none;
+          state[slug].views.clear();
+          state[slug].film = false;
+          state[slug].main = null;
+          render();
+        };
+      });
+    }
+
+    document.getElementById('selectAllBtn').onclick = () => {
+      for (const p of DATA.products) {
+        if (activeRange !== 'all' && p.range !== activeRange) continue;
+        state[p.slug].views = new Set(p.views.map(v => v.id));
+        state[p.slug].film = Boolean(p.film);
+        ensureMain(p.slug);
+      }
+      render();
+    };
+
+    document.getElementById('deselectAllBtn').onclick = () => {
+      for (const p of DATA.products) {
+        if (activeRange !== 'all' && p.range !== activeRange) continue;
+        state[p.slug].views.clear();
+        state[p.slug].film = false;
+        state[p.slug].main = null;
+      }
+      render();
+    };
+
+    function buildPayload() {
+      const selection = {};
+      for (const p of DATA.products) {
+        const st = state[p.slug];
+        selection[p.slug] = {
+          views: p.views.filter(v => st.views.has(v.id)).map(v => v.id),
+          main: st.main,
+          film: Boolean(p.film && st.film),
+        };
+      }
+      return selection;
+    }
+
+    document.getElementById('copyBtn').onclick = async () => {
+      const sel = buildPayload();
+      const lines = Object.entries(sel).map(([slug, s]) =>
+        `${slug}: keep [${s.views.join(', ')}]${s.film ? ' + film' : ''}${s.main ? ` (main: ${s.main})` : ''}`
+      );
+      await navigator.clipboard.writeText(lines.join('\n'));
+      showToast('Selection copied to clipboard!');
+    };
+
+    document.getElementById('applyBtn').onclick = async () => {
+      const rem = Number(document.getElementById('remCount').textContent);
+      if (rem === 0) return;
+      if (!confirm(`Unchecked ${rem} image(s)/film(s) remove cheyyanam? (Safe backup assets/previous-site-media/removed-by-picker/-il save aakum.)`)) return;
+      const btn = document.getElementById('applyBtn');
+      btn.disabled = true;
+      btn.textContent = 'Applying…';
+      try {
+        const res = await fetch('/__picker/apply', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ selection: buildPayload() }),
+        });
+        const out = await res.json();
+        if (!res.ok) throw new Error(out.error || 'Failed');
+        showToast(`Done! Removed ${out.removedFiles} files (backed up safely). Reloading…`, 4500);
+        await load();
+      } catch (err) {
+        showToast('Error: ' + err.message, 5000);
+        updateStats();
+      }
+    };
+
+    load();
+  </script>
+</body>
+</html>

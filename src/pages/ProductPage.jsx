@@ -1,12 +1,15 @@
-import { useRef, useState } from 'react'
-import { RANGES, SHADES, inRange, photoFirst } from '../data/catalog'
+import { useCallback, useRef, useState } from 'react'
+import { RANGES, photoFirst } from '../data/catalog'
 import { useBag } from '../lib/bag'
+import { useCatalog } from '../lib/catalogStore'
 import { fullName, priceLabel, whatsappLink } from '../lib/order'
+import { buildWhatsAppShareUrl, copyText, productShareUrl, shareProduct } from '../lib/share'
 import { Link } from '../lib/router'
 import { AddControl, Price } from '../components/Controls'
-import { PlayIcon } from '../components/Icons'
+import { CheckIcon, CopyIcon, PlayIcon, ShareIcon } from '../components/Icons'
 import { Cutout, Film, Shot } from '../components/Media'
 import { ProductCard } from '../components/ProductCard'
+import { ProductReviews } from '../components/ProductReviews'
 
 // Swipe on a phone, or use the small pictures. The film is the last slide.
 function Gallery({ product, rail }) {
@@ -53,13 +56,33 @@ function Gallery({ product, rail }) {
 
 export function ProductPage({ product, onBag }) {
   const [sku, setSku] = useState(product.variants[0].sku)
+  const [reviewSummary, setReviewSummary] = useState({ count: 0, average: 0 })
+  const [copied, setCopied] = useState(false)
+  const handleSummary = useCallback((s) => setReviewSummary(s), [])
   const { count } = useBag()
+  const { shades: SHADES, inRange } = useCatalog()
   const rail = useRef(null)
-  const variant = product.variants.find((v) => v.sku === sku)
+  const variant = product.variants.find((v) => v.sku === sku) || product.variants[0]
   const range = RANGES.find((r) => r.id === product.range)
   const related = photoFirst(inRange(product.range)).filter((p) => p.slug !== product.slug)
   const question = whatsappLink(`Hello JiaJan, I have a question about ${fullName(product)} (${variant.weight}).`)
   const shades = product.range === 'lips'
+
+  const waShareUrl = buildWhatsAppShareUrl(product, variant)
+
+  const copyShareLink = async () => {
+    await copyText(productShareUrl(product))
+    setCopied(true)
+    window.setTimeout(() => setCopied(false), 2400)
+  }
+
+  const handleNativeShare = async () => {
+    const res = await shareProduct(product, variant)
+    if (res.mode === 'copied') {
+      setCopied(true)
+      window.setTimeout(() => setCopied(false), 2400)
+    }
+  }
 
   const choose = (v) => {
     setSku(v.sku)
@@ -83,6 +106,17 @@ export function ProductPage({ product, onBag }) {
           <div>
             <h1>{product.name}</h1>
             <p className="lede">{product.tagline}</p>
+            <a className="product-rating-jump" href="#reviews">
+              {reviewSummary.count > 0 ? (
+                <>
+                  <span className="review-stars-inline" aria-hidden="true">★</span>
+                  <strong>{reviewSummary.average.toFixed(1)}</strong>
+                  <span>({reviewSummary.count} verified {reviewSummary.count === 1 ? 'review' : 'reviews'})</span>
+                </>
+              ) : (
+                <span>Verified buyer reviews →</span>
+              )}
+            </a>
           </div>
 
           <p className="price price-big">
@@ -112,6 +146,21 @@ export function ProductPage({ product, onBag }) {
             {count > 0 && <button type="button" className="btn btn-primary" onClick={onBag}>View bag ({count})</button>}
           </div>
 
+          <div className="product-share" role="group" aria-label="Share this product">
+            <span className="product-share-label">Share</span>
+            <button type="button" className="share-btn" onClick={handleNativeShare}>
+              <ShareIcon />
+              <span>Share product</span>
+            </button>
+            <a className="share-btn share-btn-wa" href={waShareUrl} target="_blank" rel="noreferrer">
+              <span>WhatsApp</span>
+            </a>
+            <button type="button" className={`share-btn ${copied ? 'is-copied' : ''}`} onClick={copyShareLink}>
+              {copied ? <CheckIcon /> : <CopyIcon />}
+              <span>{copied ? 'Link copied!' : 'Copy link'}</span>
+            </button>
+          </div>
+
           {product.about && <p className="about">{product.about}</p>}
           {product.claims.length > 0 && (
             <ul className="claims" aria-label="Printed on the label">
@@ -128,10 +177,12 @@ export function ProductPage({ product, onBag }) {
           </dl>
 
           <p className="ask-line">
-            No online payment. <a href={question} target="_blank" rel="noreferrer">Ask about this on WhatsApp</a>
+            Pay online via Razorpay (UPI, Cards &amp; Netbanking) or Cash on Delivery. Questions? <a href={question} target="_blank" rel="noreferrer">Ask on WhatsApp</a>
           </p>
         </div>
       </div>
+
+      <ProductReviews key={product.slug} product={product} onSummary={handleSummary} />
 
       <section className="related" aria-labelledby="related-title">
         <div className="wrap section-head">

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { PRODUCTS, RANGES, photoFirst } from '../data/catalog'
+import { RANGES, photoFirst } from '../data/catalog'
+import { useCatalog } from '../lib/catalogStore'
 import { lowest } from '../lib/order'
 import { navigate } from '../lib/router'
 import { ProductCard } from './ProductCard'
@@ -26,6 +27,7 @@ const searchable = (product) =>
 
 // The category lives in the URL. The search text stays while the category changes.
 export function Shop({ category, focusSearch }) {
+  const { products } = useCatalog()
   const [query, setQuery] = useState('')
   const [sort, setSort] = useState('featured')
   const searchRef = useRef(null)
@@ -35,7 +37,7 @@ export function Shop({ category, focusSearch }) {
     if (focusSearch) searchRef.current.focus()
   }, [focusSearch])
 
-  const found = photoFirst(PRODUCTS).filter((product) => words.every((word) => searchable(product).includes(word)))
+  const found = photoFirst(products).filter((product) => words.every((word) => searchable(product).includes(word)))
   const shown = found.filter((product) => category === 'all' || product.range === category).sort(SORTS[sort])
   const elsewhere = found.length - shown.length
 

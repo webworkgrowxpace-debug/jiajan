@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
+import { useAuth } from '../lib/auth'
 import { useBag } from '../lib/bag'
 import { Link, navigate } from '../lib/router'
-import { BagIcon, SearchIcon } from './Icons'
+import { BagIcon, SearchIcon, UserIcon } from './Icons'
 
 const LINKS = [
   ['/shop', 'Shop all'],
@@ -36,6 +37,7 @@ function useOver(path) {
 
 export function Header({ path, search: query, onBag }) {
   const { count } = useBag()
+  const { user, isAdmin } = useAuth()
   const over = useOver(path)
   const category = new URLSearchParams(query).get('c')
   const here = path === '/shop' && category ? `${path}?c=${category}` : path
@@ -52,9 +54,16 @@ export function Header({ path, search: query, onBag }) {
           ))}
         </nav>
         <div className="header-actions">
+          {isAdmin && (
+            <Link className="header-admin-pill" to="/admin" aria-current={path === '/admin' ? 'page' : undefined}>Admin</Link>
+          )}
           <a className="icon-btn" href="/shop?search=1" onClick={search} aria-label="Search products">
             <SearchIcon />
           </a>
+          <Link className="icon-btn" to="/account" aria-label={user ? `Account (${user.fullName || user.email})` : 'Sign in or create account'}>
+            <UserIcon />
+            {user && <span className="dot-online" aria-hidden="true" />}
+          </Link>
           <button type="button" data-bag className="icon-btn" onClick={onBag} aria-label={`Open bag, ${count} ${count === 1 ? 'item' : 'items'}`}>
             <BagIcon />
             {count > 0 && <span className="badge" key={count}>{count}</span>}

@@ -25,11 +25,33 @@ export const RANGES = [
 const OUTSIDE = 'For external use only. Keep away from eyes.'
 const PATCH = 'For external use only. Natural product, so colour and aroma may vary. Do a patch test before first use.'
 
-const product = ({ slug, claims = [], plants = [], details, ...rest }) => ({
+// Default gross packed shipping weight (grams) and box dimensions (cm) per product kind/size.
+// Easily overridden per variant here or edited live from /admin.
+function defaultShipping(kind, slug, weightLabel = '') {
+  if (slug === 'vine-wash') return { weightGrams: 110, length: 9.0, breadth: 6.5, height: 5.0 }
+  if (['tint', 'balm', 'perfume'].includes(kind)) return { weightGrams: 50, length: 4.5, breadth: 4.5, height: 4.0 }
+  if (kind === 'soap') {
+    if (weightLabel.includes('50')) return { weightGrams: 65, length: 7.5, breadth: 5.5, height: 2.5 }
+    if (weightLabel.includes('65')) return { weightGrams: 80, length: 8.0, breadth: 6.0, height: 2.6 }
+    if (weightLabel.includes('75')) return { weightGrams: 90, length: 8.0, breadth: 6.2, height: 2.8 }
+    return { weightGrams: 115, length: 8.5, breadth: 6.5, height: 3.0 }
+  }
+  if (weightLabel.includes('500')) return { weightGrams: 575, length: 7.5, breadth: 7.5, height: 22.0 }
+  if (weightLabel.includes('250')) return { weightGrams: 300, length: 6.5, breadth: 6.5, height: 17.5 }
+  return { weightGrams: 135, length: 5.0, breadth: 5.0, height: 13.5 }
+}
+
+const product = ({ slug, kind, variants, claims = [], plants = [], details, ...rest }) => ({
   slug,
+  kind,
   ...rest,
   claims,
   plants,
+  variants: variants.map((v) => ({
+    inStock: true,
+    ...v,
+    shipping: { ...defaultShipping(kind, slug, v.weight), ...(v.shipping || {}) },
+  })),
   details: details.filter(([, text]) => text),
   // Pictures come from the media build: scripts/media, see media/ASSETS.md.
   media: MEDIA[slug],
@@ -80,7 +102,8 @@ function balm({ slug, name, type, tagline, color, claims, howTo, plants, madeFor
   })
 }
 
-function perfume({ slug, scent, notes, color, plants }) {
+// label: what the label prints. White Oud and Midnight Brew print only a storage line.
+function perfume({ slug, scent, notes, color, plants, price = 100, full = true }) {
   return product({
     slug,
     kind: 'perfume',
@@ -89,17 +112,17 @@ function perfume({ slug, scent, notes, color, plants }) {
     short: scent,
     type: 'Solid Perfume',
     tagline: `${notes.join('. ')}.`,
-    about: 'A pocket-sized fragrance balm crafted to leave your skin delicately scented. Carry your favourite fragrance wherever you go.',
+    about: full && 'A pocket-sized fragrance balm crafted to leave your skin delicately scented. Carry your favourite fragrance wherever you go.',
     color,
     plants,
-    variants: one(`perfume-${scent.toLowerCase()}`, '8 g', 100),
+    variants: one(`perfume-${scent.toLowerCase().replace(' ', '-')}`, '8 g', price),
     claims: notes,
     details: [
-      ['How to use', 'Gently apply a small amount to pulse points, such as the wrists and behind the ears.'],
-      ['Ingredients', 'Beeswax, jojoba oil, fractionated coconut oil, shea butter, vitamin E, essential oil.'],
-      ['Caution', 'For external use only. Avoid contact with eyes and broken or irritated skin. Stop using it if irritation occurs. Keep out of reach of children.'],
+      ['How to use', full && 'Gently apply a small amount to pulse points, such as the wrists and behind the ears.'],
+      ['Ingredients', full && 'Beeswax, jojoba oil, fractionated coconut oil, shea butter, vitamin E, essential oil.'],
+      ['Caution', full && 'For external use only. Avoid contact with eyes and broken or irritated skin. Stop using it if irritation occurs. Keep out of reach of children.'],
       ['Storage', 'Store in a cool, dry place away from direct sunlight and excessive heat.'],
-      ['Best before', '12 months'],
+      ['Best before', full && '12 months'],
     ],
   })
 }
@@ -176,17 +199,25 @@ const EVERYTHING = [
   }),
   soap({ slug: 'aloe-goat-milk', name: 'Aloe Vera & Goat Milk', tagline: 'A soft green bar, tied and tagged by hand.', color: '#6FB85A', claims: TAGGED, plants: ['Aloe vera'], details: HANDMADE }),
   soap({ slug: 'sandal-multani', name: 'Sandal & Multani Mitti', tagline: 'Sandal and fuller’s earth in one bar.', color: '#A58468', claims: TAGGED, plants: ['Sandal'], variants: one('soap-sandal-multani', '100 g', 150), details: HANDMADE }),
-  soap({ slug: 'baby-care', name: 'Baby Care Herbal Bar', tagline: 'A plain white herbal bar for little ones.', color: '#8FA6B2', claims: TAGGED, variants: one('soap-baby-care', '100 g', 180), details: HANDMADE }),
-  soap({ slug: 'coffee-honey', name: 'Coffee & Honey', type: 'Herbal Bath Bar', tagline: 'Leaves skin feeling smooth, refreshed and moisturized.', color: '#5A2E18', plants: ['Coffee', 'Honey'], claims: ['Smooth', 'Refreshed', 'Moisturized'], variants: one('soap-coffee-honey', '100 g', null), details: HANDMADE }),
-  soap({ slug: 'redsandal-almond', name: 'Redsandal & Almond Oil', type: 'Herbal Bath Bar', tagline: 'Gently cleanses and refreshes.', color: '#9C3B20', plants: ['Sandal', 'Almond'], claims: ['Gently cleanses', 'Refreshes', 'Bright-looking skin'], variants: one('soap-redsandal-almond', '75 g', null), details: BATH_BAR }),
+  soap({
+    slug: 'baby-care', name: 'Baby Care Herbal Bar', tagline: 'A plain white herbal bar for little ones.', color: '#8FA6B2', claims: TAGGED, details: HANDMADE,
+    variants: [
+      { sku: 'soap-baby-care', weight: '100 g', price: 180, view: 'tag' },
+      { sku: 'soap-baby-care-50', weight: '50 g', price: 85, view: 'tag50' },
+    ],
+  }),
+  soap({ slug: 'coffee-honey', name: 'Coffee & Honey', type: 'Herbal Bath Bar', tagline: 'Leaves skin feeling smooth, refreshed and moisturized.', color: '#5A2E18', plants: ['Coffee', 'Honey'], claims: ['Smooth', 'Refreshed', 'Moisturized'], variants: one('soap-coffee-honey', '100 g', 165), details: HANDMADE }),
+  soap({ slug: 'redsandal-almond', name: 'Redsandal & Almond Oil', type: 'Herbal Bath Bar', tagline: 'Gently cleanses and refreshes.', color: '#9C3B20', plants: ['Sandal', 'Almond'], claims: ['Gently cleanses', 'Refreshes', 'Bright-looking skin'], variants: one('soap-redsandal-almond', '75 g', 102), details: BATH_BAR }),
   soap({
     slug: 'neem-kasthurimanjal', name: 'Neem & Kasthurimanjal', type: 'Herbal Bath Bar', tagline: 'Gently cleanses and refreshes.', color: '#5E7A24', plants: ['Neem', 'Turmeric'],
     claims: ['Gently cleanses', 'Refreshes', 'Healthy-looking skin'], details: BATH_BAR,
     variants: [
-      { sku: 'soap-neem-75', weight: '75 g', price: null, view: 'front' },
+      { sku: 'soap-neem-75', weight: '75 g', price: 160, view: 'front' },
       { sku: 'soap-neem-65', weight: '65 g', price: null, view: 'front65' },
     ],
   }),
+  soap({ slug: 'dhanthapala', name: 'Dhanthapala Herbal Soap', type: 'Herbal Bar', tagline: 'Traditional Kerala herbal care for calm, healthy skin.', color: '#5B2B7E', claims: TAGGED, plants: ['Dhanthapala'], variants: one('soap-dhanthapala', '100 g', 90), details: HANDMADE }),
+  soap({ slug: 'uluva', name: 'Uluva Soap', type: 'Herbal Bar', tagline: 'Handcrafted with fenugreek for gentle everyday cleansing.', color: '#A58B43', claims: TAGGED, plants: ['Fenugreek'], variants: one('soap-uluva', '100 g', null), details: HANDMADE }),
 
   product({
     slug: 'chembarathi-shampoo', kind: 'hair', range: 'hair', name: 'Chembarathi Herbal Shampoo', short: 'Chembarathi Shampoo', type: 'Herbal Shampoo', color: '#8E1B22',
@@ -205,10 +236,16 @@ const EVERYTHING = [
   product({
     slug: 'shankupushpam-shampoo', kind: 'hair', range: 'hair', name: 'Shankupushpam Herbal Shampoo', short: 'Shankupushpam Shampoo', type: 'Herbal Shampoo', color: '#6B4BB0',
     tagline: 'Strengthens hair and adds shine.',
-    plants: ['Butterfly pea'],
+    about: 'Combines the natural power of Shankupushpam extract, aloe vera gel and vitamin E to deeply nourish and revitalize your hair, while aloe vera and flax seed gel soften and moisturize for a silky, healthy look.',
+    plants: ['Butterfly pea', 'Aloe vera'],
     claims: ['100% Natural', 'Sulphate free', 'Paraben free', 'Silicone free'],
-    variants: one('hair-shankupushpam', '100 ml', null),
-    details: [['Made with', 'Shankupushpam, the butterfly pea flower']],
+    variants: one('hair-shankupushpam', '100 ml', 150),
+    details: [
+      ['How to use', 'Apply a small amount to wet hair and scalp. Massage gently to form a rich lather. Rinse thoroughly and repeat if needed.'],
+      ['Ingredients', 'Shankupushpam extracted liquid, aloe vera gel, flax seed gel, vitamin E, natural herbal surfactants base, natural colour and fragrance.'],
+      ['Storage', 'Keep away from direct sunlight. Keep tightly closed when not in use.'],
+      ['Caution', PATCH],
+    ],
   }),
   product({
     slug: 'magic-hair-oil', kind: 'hair', range: 'hair', name: 'Magic Hair Oil', type: 'Hair Oil', color: '#8A7A12',
@@ -232,7 +269,27 @@ const EVERYTHING = [
     plants: ['Manjistha', 'Aloe vera'],
     claims: [],
     variants: one('bath-rubia-ritual', '100 ml', null),
-    details: [['How to use', 'Apply a small amount to damp skin. Massage gently in circular motions, avoiding the eye area, then rinse with water.']],
+    details: [
+      ['How to use', 'Apply a small amount to damp skin. Massage gently in circular motions, avoiding the eye area, then rinse with water.'],
+      ['Ingredients', 'Face wash base, aqua (DM water), aloe vera gel, glycerin, tocopherol, Rubia cordifolia root powder and fragrance.'],
+      ['Caution', 'For external use only. Avoid direct contact with eyes. Stop using it if irritation occurs. Keep out of reach of children.'],
+      ['Storage', 'Store in a cool, dry place away from direct sunlight.'],
+      ['Best before', '12 months'],
+    ],
+  }),
+  product({
+    slug: 'shankupushpam-facewash', kind: 'bath', range: 'bath', name: 'Shankupushpam Herbal Face Wash', short: 'Shankupushpam Face Wash', type: 'Face Wash', color: '#5346A4',
+    tagline: 'Gentle cleansing with the power of Shankupushpam.',
+    about: 'A gentle sulphate-free herbal face wash made with shankupushpam (butterfly pea flower), suitable for all skin types.',
+    plants: ['Butterfly pea'],
+    claims: ['Natural', 'Sulphate-free', 'For all skin types'],
+    variants: one('bath-shankupushpam-facewash', '100 ml', 120),
+    details: [
+      ['How to use', 'Apply a small amount to damp face. Massage gently in circular motions. Rinse thoroughly with water. Use twice daily for best results.'],
+      ['Ingredients', 'Shankupushpam (Clitoria ternatea), dried and powdered, vegetable glycerin, aloe vera gel, vitamin E, natural herbal surfactants base.'],
+      ['Storage', 'Store in a cool, dry place. Keep away from direct sunlight.'],
+      ['Caution', PATCH],
+    ],
   }),
   showerGel({ slug: 'lavender-shower-gel', name: 'Lavender Shower Gel', tagline: 'Clean. Soft. Calm.', price: null, color: '#6A3E9C', plants: ['Lavender', 'Aloe vera'] }),
   showerGel({ slug: 'strawberry-shower-gel', name: 'Strawberry Shower Gel', tagline: 'Sweet. Fruity. Fresh.', price: 355, color: '#D4483F', plants: ['Strawberry', 'Aloe vera'] }),
@@ -240,6 +297,10 @@ const EVERYTHING = [
   perfume({ slug: 'vanilla-perfume', scent: 'Vanilla', notes: ['Warm', 'Creamy', 'Comforting'], color: '#B98A3C', plants: ['Vanilla'] }),
   perfume({ slug: 'lavender-perfume', scent: 'Lavender', notes: ['Floral', 'Soft', 'Serene'], color: '#8F6BB3', plants: ['Lavender'] }),
   perfume({ slug: 'coffee-perfume', scent: 'Coffee', notes: ['Rich', 'Warm', 'Bold'], color: '#5C1F17', plants: ['Coffee'] }),
+  // From the label PDFs, 23 December 2026. No price is printed and there is no photo, so the pictures are the labels.
+  perfume({ slug: 'strawberry-perfume', scent: 'Strawberry', notes: ['Sweet', 'Juicy', 'Playful'], color: '#C9434A', plants: ['Strawberry'], price: null }),
+  perfume({ slug: 'white-oud-perfume', scent: 'White Oud', notes: ['Woody', 'Soft', 'Floral'], color: '#A66A1F', price: null, full: false }),
+  perfume({ slug: 'midnight-brew-perfume', scent: 'Midnight Brew', notes: ['Rich', 'Warm', 'Smoky'], color: '#8A4419', price: null, full: false }),
 
   product({
     slug: 'herbal-hand-wash', kind: 'hand', range: 'home', name: 'Herbal Hand Wash', type: 'Hand Wash', color: '#B9921B',
@@ -272,7 +333,7 @@ const EVERYTHING = [
     variants: [
       { sku: 'hand-vine-green', weight: 'Green', price: 80, view: 'green' },
       { sku: 'hand-vine-amber', weight: 'Amber', price: 80, view: 'amber' },
-      { sku: 'hand-vine-dark', weight: 'Dark', price: 80, view: 'dark' },
+      { sku: 'hand-vine-purple', weight: 'Purple', price: 80, view: 'purple' },
     ],
     details: [['Made for', 'Everyday use'], ['Comes as', 'A bunch on a cord, wrapped and tagged']],
   }),
@@ -313,7 +374,8 @@ const EVERYTHING = [
   }),
 ]
 
-export const PRODUCTS = EVERYTHING.filter((p) => !WAITING.includes(p.slug))
+export const ALL_PRODUCTS = EVERYTHING.map((p) => ({ ...p, isActive: !WAITING.includes(p.slug) }))
+export const PRODUCTS = ALL_PRODUCTS.filter((p) => p.isActive)
 export const bySlug = (slug) => PRODUCTS.find((p) => p.slug === slug)
 export const inRange = (range) => PRODUCTS.filter((p) => p.range === range)
 export const SHADES = inRange('lips')
