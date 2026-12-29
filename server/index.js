@@ -11,7 +11,7 @@ import { isSiteUrlSet } from './site.js'
 
 const missing = [
   !existsSync(join(DIST, 'index.html')) && 'The website is not built yet. Run: npm run build',
-  !(settings.DB_NAME && settings.DB_USER) && 'DB_NAME, DB_USER and DB_PASS are not set, so nobody can order.',
+  !(settings.DB_NAME && settings.DB_USER) && 'The database is not set (DATABASE_URL, or DB_NAME, DB_USER and DB_PASS), so nobody can order.',
   !isSiteUrlSet && 'SITE_URL is not set. Set it to the live address, for example https://example.com.',
 ].filter(Boolean)
 for (const line of missing) console.warn(`JiaJan: ${line}`)

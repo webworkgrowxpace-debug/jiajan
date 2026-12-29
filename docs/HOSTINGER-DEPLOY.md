@@ -4,17 +4,7 @@ The website and the API are one Node.js program (`server/index.js`). It runs on 
 
 ---
 
-## 1. Create MySQL Database in Hostinger hPanel
-1. Go to **hPanel → Databases → Management** and create a new MySQL database + user (note down `DB_NAME`, `DB_USER`, `DB_PASS`).
-2. Open **phpMyAdmin** for that database:
-   - Import **`database/schema.sql`** first (creates all tables).
-   - Import **`database/seed.sql`** second (loads all 38 products, variants, weights, and photos).
-   - Products already in that database? Import **`database/upgrade-2026-12-23-labels.sql`** once instead: it adds the products and label pictures from the label PDFs and sets the face wash to ₹120, and keeps your other prices, stock and orders.
-   - Already have a live database from an older version? Do not import again. The first visit adds the new columns and tables by itself and keeps all orders and accounts.
-
----
-
-## 2. Create the Node.js App
+## 1. Create the Node.js App
 1. **hPanel → Websites → Add Website → Node.js Apps**. Choose **Import Git Repository** and pick the JiaJan repository, branch `main`.
 2. Check the build settings:
 
@@ -33,6 +23,16 @@ After that, every push to `main` updates the live site by itself. If a build fai
 
 ---
 
+## 2. Create the MySQL Database
+1. Open the new app in hPanel → **Databases** → **Hostinger MySQL → Create**. Name the database and its user, save the password that is shown, tick the box and press **Add to app**. Hostinger then adds `DATABASE_URL` to the app by itself, and the shop uses it. No `DB_` setting is needed.
+2. Open **phpMyAdmin** for that database:
+   - Import **`database/schema.sql`** first (creates all tables).
+   - Import **`database/seed.sql`** second (loads all 38 products, variants, weights, and photos).
+   - Products already in that database? Import **`database/upgrade-2026-12-23-labels.sql`** once instead: it adds the products and label pictures from the label PDFs and sets the face wash to ₹120, and keeps your other prices, stock and orders.
+   - Already have a live database from an older version? Do not import again. The first visit adds the new columns and tables by itself and keeps all orders and accounts.
+
+---
+
 ## 3. Environment Variables
 Add these in the app's **Environment variables** screen. They stay on the server and never go to Git. Saving them starts a new deployment.
 
@@ -40,7 +40,7 @@ Add these in the app's **Environment variables** screen. They stay on the server
 # The live address, no slash at the end. Links in WhatsApp and email messages use it.
 SITE_URL=https://yourdomain.com
 
-# MySQL
+# MySQL: leave these four out when the app has DATABASE_URL (step 2). DATABASE_URL wins when both are there.
 # Not "localhost": Hostinger's database refuses that for Node.js
 DB_HOST=127.0.0.1
 DB_NAME=u123456789_jiajan
