@@ -42,7 +42,7 @@ export function ProductReviews({ product, onSummary }) {
         qs.set('order', linkOrder)
         qs.set('token', linkToken)
       }
-      const data = await api(`/api/reviews.php?${qs}`)
+      const data = await api(`/api/reviews?${qs}`)
       const nextSummary = data.summary || { count: 0, average: 0 }
       setReviews(data.reviews || [])
       setSummary(nextSummary)
@@ -77,7 +77,7 @@ export function ProductReviews({ product, onSummary }) {
     }
     setBusy(true)
     try {
-      const data = await api('/api/reviews.php', {
+      const data = await api('/api/reviews', {
         body: { productSlug: product.slug, rating, title: title.trim(), body: body.trim(), order: linkOrder, token: linkToken },
       })
       setReviews(data.reviews || [])

@@ -3,7 +3,7 @@ import { api } from './api'
 
 const AuthContext = createContext(null)
 
-const postAuth = (body) => api('/api/auth.php', { body, retries: 0 })
+const postAuth = (body) => api('/api/auth', { body, retries: 0 })
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null)
@@ -11,7 +11,7 @@ export function AuthProvider({ children }) {
 
   const refresh = useCallback(async () => {
     try {
-      const data = await api('/api/auth.php')
+      const data = await api('/api/auth')
       setUser(data.user || null)
     } catch {
       setUser(null)

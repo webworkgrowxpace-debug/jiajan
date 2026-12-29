@@ -17,7 +17,7 @@ export function CatalogProvider({ children }) {
 
   const refreshCatalog = useCallback(async () => {
     try {
-      const data = await api('/api/products.php')
+      const data = await api('/api/products')
       if (Array.isArray(data.products) && data.products.length > 0) {
         setProducts(data.products)
       }

@@ -1,25 +1,48 @@
-# Deploying JiaJan on Hostinger Unlimited (PHP 8 + MySQL)
+# Deploying JiaJan on Hostinger (Node.js + MySQL)
 
-Everything runs natively on your Hostinger ₹249/mo Unlimited Shared Hosting plan — **₹0 extra monthly server cost**.
+The website and the API are one Node.js program (`server/index.js`). It runs on Hostinger's Web and Cloud plans, also on Unlimited, so no extra server is needed.
 
 ---
 
 ## 1. Create MySQL Database in Hostinger hPanel
 1. Go to **hPanel → Databases → Management** and create a new MySQL database + user (note down `DB_NAME`, `DB_USER`, `DB_PASS`).
 2. Open **phpMyAdmin** for that database:
-   - Import **`database/schema.sql`** first (creates all tables including Razorpay, WhatsApp, and Shiprocket AWB/pickup columns).
+   - Import **`database/schema.sql`** first (creates all tables).
    - Import **`database/seed.sql`** second (loads all 38 products, variants, weights, and photos).
    - Products already in that database? Import **`database/upgrade-2026-12-23-labels.sql`** once instead: it adds the products and label pictures from the label PDFs and sets the face wash to ₹120, and keeps your other prices, stock and orders.
-   - Already have a live database from an older version? Do not import again. Just upload the new files: the first visit adds the new columns and tables by itself and keeps all orders and accounts.
+   - Already have a live database from an older version? Do not import again. The first visit adds the new columns and tables by itself and keeps all orders and accounts.
 
 ---
 
-## 2. Create Server-Only Config File (Outside `public_html/`)
-In **hPanel → File Manager**, go one level **above** `public_html/` (i.e. `/domains/yourdomain.com/`) and create **`jiajan-config.env`** (copy from `.env.example`):
+## 2. Create the Node.js App
+1. **hPanel → Websites → Add Website → Node.js Apps**. Choose **Import Git Repository** and pick the JiaJan repository, branch `main`.
+2. Check the build settings:
+
+| Setting | Value |
+| --- | --- |
+| Application type | Express |
+| Node version | 24 (22 also works) |
+| Package manager | npm |
+| Build script | `build` |
+| Output directory | leave empty |
+| Entry file | `server/index.js` |
+
+3. Add the environment variables from step 3 **before** the first deployment, then press **Deploy**.
+
+After that, every push to `main` updates the live site by itself. If a build fails, the old version stays online.
+
+---
+
+## 3. Environment Variables
+Add these in the app's **Environment variables** screen. They stay on the server and never go to Git. Saving them starts a new deployment.
 
 ```env
+# The live address, no slash at the end. Links in WhatsApp and email messages use it.
+SITE_URL=https://yourdomain.com
+
 # MySQL
-DB_HOST=localhost
+# Not "localhost": Hostinger's database refuses that for Node.js
+DB_HOST=127.0.0.1
 DB_NAME=u123456789_jiajan
 DB_USER=u123456789_admin
 DB_PASS=your-mysql-password
@@ -54,7 +77,6 @@ ADMIN_EMAIL=your-admin-email@example.com
 ADMIN_PASSWORD=choose-a-long-password
 
 # Customer Email Order Receipts (Hostinger free mailbox -> smtp.hostinger.com:465)
-SITE_URL=https://yourdomain.com
 SMTP_HOST=smtp.hostinger.com
 SMTP_PORT=465
 SMTP_USER=orders@yourdomain.com
@@ -63,19 +85,13 @@ MAIL_FROM=orders@yourdomain.com
 MAIL_FROM_NAME=JiaJan Herbal Care
 ```
 
----
-
-## 3. Build & Upload `dist/` to `public_html/`
-1. Set your live domain in `site.config.js` (e.g. `export const SITE_URL = 'https://jiajan.in'`).
-2. Run `npm run build` locally.
-3. Upload everything inside **`dist/`** into Hostinger's **`public_html/`** (automatically includes `.htaccess`, `api/*.php`, and `media/`).
-4. In **hPanel → Advanced → PHP Configuration**, select **PHP 8.1+**.
+Photos that you upload in Admin are kept in the database, so an update never deletes them.
 
 ---
 
 ## 4. Connect Razorpay Webhook (Safety Net)
 1. In **Razorpay Dashboard → Account & Settings → Webhooks → Add New Webhook**:
-   - **Webhook URL:** `https://yourdomain.com/api/razorpay-webhook.php`
+   - **Webhook URL:** `https://yourdomain.com/api/razorpay-webhook`
    - **Secret:** Same string as `RAZORPAY_WEBHOOK_SECRET`
    - **Active Events:** Check **`payment.captured`**
 2. The Razorpay account is shared with Mama Coco, so keep the Mama Coco webhook and add this one as a second webhook. Each site ignores payments that are not its own (JiaJan orders start with `JJ-`, Mama Coco orders with `MC-`).
@@ -84,9 +100,9 @@ MAIL_FROM_NAME=JiaJan Herbal Care
 
 ## 5. Connect Meta WhatsApp Cloud API ("Ready to Pick Up" Button → Shiprocket)
 1. Go to [developers.facebook.com](https://developers.facebook.com) → Create a **Business App** → Add **WhatsApp**.
-2. Generate a **Permanent System User Token** (`whatsapp_business_messaging` permission) and copy `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, and `WHATSAPP_APP_SECRET` into `jiajan-config.env`.
+2. Generate a **Permanent System User Token** (`whatsapp_business_messaging` permission) and copy `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, and `WHATSAPP_APP_SECRET` into the environment variables.
 3. **Connect the Webhook** (Meta App → WhatsApp → Configuration → Webhook → Edit):
-   - **Callback URL:** `https://yourdomain.com/api/whatsapp-webhook.php`
+   - **Callback URL:** `https://yourdomain.com/api/whatsapp-webhook`
    - **Verify Token:** Same value as `WHATSAPP_VERIFY_TOKEN` (`jiajan_wa_verify_2026`)
    - Click **Verify and Save**, then subscribe to the **`messages`** webhook field.
 4. **Create the 24/7 Utility Template (Recommended)** (WhatsApp Manager → Message Templates → Create Template → **Utility**, Name: `jiajan_new_order_pickup`, Language: `English`):
@@ -101,9 +117,9 @@ MAIL_FROM_NAME=JiaJan Herbal Care
      ```
    - **Button:** Add 1 **Quick Reply** button titled **`Ready to Pick Up`**
    - Once approved (usually 1–5 minutes), set `WHATSAPP_ORDER_TEMPLATE=jiajan_new_order_pickup`.
-   - *(When you tap **Ready to Pick Up** on WhatsApp, Meta immediately calls `/api/whatsapp-webhook.php` → creates the Shiprocket shipment → assigns AWB → schedules courier pickup → replies back on WhatsApp with the AWB tracking number & printable Label PDF link!)*
+   - *(When you tap **Ready to Pick Up** on WhatsApp, Meta immediately calls `/api/whatsapp-webhook` → creates the Shiprocket shipment → assigns AWB → schedules courier pickup → replies back on WhatsApp with the AWB tracking number & printable Label PDF link!)*
 5. **Create the WhatsApp Login OTP Template (Recommended for 24/7 Customer OTP Login):**
-   - In **WhatsApp Manager → Message Templates → Create Template → Authentication**, name it `jiajan_login_otp` (Language: `English`), select **Copy code** button, and set `WHATSAPP_OTP_TEMPLATE=jiajan_login_otp` in `jiajan-config.env`.
+   - In **WhatsApp Manager → Message Templates → Create Template → Authentication**, name it `jiajan_login_otp` (Language: `English`), select **Copy code** button, and set `WHATSAPP_OTP_TEMPLATE=jiajan_login_otp` in the environment variables.
    - Customers can now sign in with just their 10-digit WhatsApp number + 6-digit OTP!
 
 ---
@@ -111,3 +127,10 @@ MAIL_FROM_NAME=JiaJan Herbal Care
 ## 6. Create Your Admin Account
 1. Visit `https://yourdomain.com/account` and sign up using the exact email in `ADMIN_EMAIL` and the exact password in `ADMIN_PASSWORD` (auto-promoted to `admin`). Do this before you share the shop link.
 2. Open `https://yourdomain.com/admin` to edit product prices, gross weights (g), box dimensions (cm), view live integration statuses, and also trigger **Ready to Pick Up** directly from the Orders tab.
+
+---
+
+## 7. Check the Live Site
+1. Open `https://yourdomain.com/admin`: Razorpay, Shiprocket, WhatsApp and Email should all show as connected.
+2. Send yourself a product link on WhatsApp: the photo and price should show.
+3. If something fails, open the app's **Logs** in hPanel. Every message from the shop starts with `JiaJan`.

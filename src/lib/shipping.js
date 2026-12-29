@@ -76,7 +76,6 @@ export function calculateParcelMetrics(items, { tareGrams = DEFAULT_PACKAGING_TA
 
 export const isValidPincode = (pin) => /^[1-9]\d{5}$/.test(String(pin || '').trim())
 
-// Keep in step with jiajan_state_from_pin in public/api/config.php.
 const PIN_STATES = {
   160: 'Chandigarh', 194: 'Ladakh', 396: '', 403: 'Goa', 605: '', 673: 'Kerala', 737: 'Sikkim', 744: 'Andaman & Nicobar',
   790: 'Arunachal Pradesh', 791: 'Arunachal Pradesh', 792: 'Arunachal Pradesh', 793: 'Meghalaya', 794: 'Meghalaya',

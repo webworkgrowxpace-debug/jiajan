@@ -5,6 +5,7 @@ dist
 .env.*
 !.env.example
 data/local-db.json
+data/uploads
 .DS_Store
 .taste-skill/
 shots/

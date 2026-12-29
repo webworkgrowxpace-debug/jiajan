@@ -215,3 +215,11 @@ CREATE TABLE IF NOT EXISTS product_reviews (
   UNIQUE KEY uniq_review_user_product (user_id, product_slug),
   INDEX idx_reviews_product_created (product_slug, created_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Photos uploaded in Admin. They stay here because the host replaces the website's folder on every update.
+CREATE TABLE IF NOT EXISTS uploads (
+  name VARCHAR(160) PRIMARY KEY,
+  mime VARCHAR(40) NOT NULL,
+  data MEDIUMBLOB NOT NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

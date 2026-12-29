@@ -1,28 +1,28 @@
-// Local Vite Dev-Server mirror of public/api/*.php so Auth, Admin CMS, Orders,
-// and real Shiprocket Serviceability API work seamlessly during `npm run dev` without XAMPP/PHP.
-// Production on Hostinger runs public/api/*.php against MySQL.
+// The API for `npm run dev`: the same answers as the live server (app.js), but the data is one file, data/local-db.json,
+// so nobody needs MySQL to work on the website.
 
 import crypto from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { ALL_PRODUCTS } from '../src/data/catalog.js'
-import { calculateParcelMetrics, isValidPincode, stateFromPin } from '../src/lib/shipping.js'
-import { fetchShiprocketRate, dispatchShiprocketPickup, trackShiprocketAwb } from './shiprocket.js'
-import { isWhatsAppConfigured, sendOwnerOrderAlert, sendOwnerText, sendWhatsAppLoginOtp, sendCustomerOrderWhatsApp, buildDeliveredReviewWaUrl } from './whatsapp.js'
+import { calculateParcelMetrics, isValidPincode } from '../src/lib/shipping.js'
+import {
+  checkPassword, cut, hashPassword, hmac, isAdminEmail, isEmail, isMobile, isPhoneAccountEmail, newOrderNumber, phone10, phoneAccountEmail, receiptToken, sameSecret, stateFor, text,
+} from './common.js'
 import { isEmailConfigured, sendCustomerOrderEmail } from './mailer.js'
-
-function orderReceiptToken(env, orderNumber) {
-  const secret = (env.RAZORPAY_KEY_SECRET || env.WHATSAPP_VERIFY_TOKEN || 'jiajan_receipt_secret').trim()
-  return crypto.createHmac('sha256', secret).update(`receipt:${orderNumber}`).digest('hex').slice(0, 24)
-}
+import { createRazorpayOrder } from './razorpay.js'
+import { createCourier, statusFromCourier } from './shiprocket.js'
+import {
+  deliveredReviewWaUrl, isWhatsAppConfigured, pressedPickupButtons, sendCustomerOrderWhatsApp, sendOwnerOrderAlert, sendOwnerText, sendWhatsAppLoginOtp,
+} from './whatsapp.js'
 
 function buildSiteOrigin(env, req) {
-  const configured = (env.SITE_URL || '').trim().replace(/\/+$/, '')
+  const configured = (env.SITE_URL || '').replace(/\/+$/, '')
   return configured || `http://${req.headers.host || 'localhost:5190'}`
 }
 
 function buildOrderUrl(env, req, orderNumber) {
   const base = buildSiteOrigin(env, req)
-  const tok = orderReceiptToken(env, orderNumber)
+  const tok = receiptToken(env, orderNumber)
   return `${base}/order/${encodeURIComponent(orderNumber)}?token=${encodeURIComponent(tok)}`
 }
 
@@ -30,44 +30,22 @@ const DB_PATH = 'data/local-db.json'
 const COOKIE_NAME = 'jiajan_dev_sid'
 const devOtpStore = new Map()
 
-function normalizePhone10(raw) {
-  let d = String(raw || '').replace(/\D/g, '')
-  if (d.length === 12 && d.startsWith('91')) d = d.slice(2)
-  else if (d.length === 11 && d.startsWith('0')) d = d.slice(1)
-  return d
-}
-
-const phoneAccountEmail = (phone) => `wa_${phone}@phone.jiajan.in`
-
-const isAdminEmail = (env, email) => Boolean((env.ADMIN_EMAIL || '').trim()) && email === env.ADMIN_EMAIL.trim().toLowerCase()
-
-/** "Kerala" is only the form's starting value; a PIN from elsewhere knows better. */
-const stateFor = (state, pin) => (state && state !== 'Kerala' ? state : stateFromPin(pin) || state || 'Kerala')
-
-function newOrderNumber(db) {
-  const stamp = new Date(Date.now() + 5.5 * 3600_000).toISOString().slice(0, 10).replace(/-/g, '')
-  for (;;) {
-    const number = `JJ-${stamp}-${crypto.randomBytes(3).toString('hex').toUpperCase()}`
-    if (!db.orders.some((o) => o.orderNumber === number)) return number
-  }
-}
-
 /** Orders placed while signed in, or sent to a number this customer has proven with a WhatsApp code. */
 function isOwnOrder(user, order) {
   if (!user) return false
   if (order.userId === user.id) return true
-  const mine = user.phoneVerifiedAt ? normalizePhone10(user.phone) : ''
-  return mine.length === 10 && normalizePhone10(order.phone) === mine
+  const mine = user.phoneVerifiedAt ? phone10(user.phone) : ''
+  return mine.length === 10 && phone10(order.phone) === mine
 }
 
 function orderByReceipt(env, db, number, token) {
-  if (!number || !token || token !== orderReceiptToken(env, number)) return null
+  if (!number || !token || !sameSecret(token, receiptToken(env, number))) return null
   return db.orders.find((o) => o.orderNumber === number) || null
 }
 
 /** One order as the website shows it: courier label and message ids are for the admin only. */
 function orderOut(env, order, admin = false) {
-  const out = { ...order, receiptToken: orderReceiptToken(env, order.orderNumber) }
+  const out = { ...order, receiptToken: receiptToken(env, order.orderNumber) }
   delete out.requestId
   if (!admin) {
     for (const key of ['labelUrl', 'whatsappMsgId', 'whatsappNotifiedAt', 'shiprocketOrderId', 'shiprocketShipmentId']) delete out[key]
@@ -77,7 +55,7 @@ function orderOut(env, order, admin = false) {
 
 function reviewLinksFor(env, req, db, order) {
   const skuMap = buildSkuLookup(db)
-  const proof = new URLSearchParams({ order: order.orderNumber, token: orderReceiptToken(env, order.orderNumber) })
+  const proof = new URLSearchParams({ order: order.orderNumber, token: receiptToken(env, order.orderNumber) })
   const links = new Map()
   for (const it of order.items || []) {
     const slug = skuMap.get(it.sku)?.product.slug || it.slug
@@ -125,7 +103,7 @@ async function setOrderStatus(env, req, db, order, status) {
   if (status !== 'shipped' && status !== 'delivered') return result
   const url = buildOrderUrl(env, req, order.orderNumber)
   const links = status === 'delivered' ? reviewLinksFor(env, req, db, order) : []
-  if (status === 'delivered') result.reviewWaUrl = buildDeliveredReviewWaUrl(order, url, links)
+  if (status === 'delivered') result.reviewWaUrl = deliveredReviewWaUrl(order, url, links)
   if (changed) {
     result.reviewWhatsapp = await sendCustomerOrderWhatsApp(env, order, url, status, links).catch(() => null)
     await sendCustomerOrderEmail(env, order, url, status, links).catch(() => {})
@@ -134,24 +112,14 @@ async function setOrderStatus(env, req, db, order, status) {
 }
 
 /** Books the courier once. Unpaid online orders and cancelled ones are refused. */
-async function readyToPickup(env, req, db, order) {
+async function readyToPickup(env, courier, req, db, order) {
   if (order.status === 'cancelled') throw new Error('This order is cancelled, so no pickup was booked.')
   if (order.paymentMode === 'prepaid' && order.paymentStatus !== 'paid') throw new Error('The customer has not paid for this order yet, so no pickup was booked.')
   const already = order.pickupStatus === 'scheduled' && Boolean(order.awbCode)
-  const dispatch = await dispatchShiprocketPickup(env, order)
-  if (!already) {
-    Object.assign(order, {
-      shiprocketOrderId: dispatch.shiprocketOrderId,
-      shiprocketShipmentId: dispatch.shipmentId,
-      awbCode: dispatch.awbCode,
-      courierName: dispatch.courierName,
-      pickupStatus: dispatch.pickupStatus,
-      pickupScheduledDate: dispatch.pickupScheduledDate,
-      labelUrl: dispatch.labelUrl,
-      status: 'ready_to_pickup',
-    })
+  const dispatch = await courier.book(order, (changes) => {
+    Object.assign(order, changes)
     saveDb(db)
-  }
+  })
   await sendOwnerText(
     env,
     `${already ? 'Pickup is ALREADY scheduled.' : 'Pickup Scheduled with Delivery Partner!'}\nOrder: #${order.orderNumber}\nCourier: ${dispatch.courierName}\nAWB: ${dispatch.awbCode}\nPickup Date: ${dispatch.pickupScheduledDate}${dispatch.labelUrl ? `\nLabel PDF: ${dispatch.labelUrl}` : ''}`,
@@ -164,23 +132,9 @@ async function readyToPickup(env, req, db, order) {
   return { ...dispatch, alreadyScheduled: already }
 }
 
-function hashPassword(password) {
-  const salt = crypto.randomBytes(16).toString('hex')
-  const derived = crypto.scryptSync(password, salt, 64).toString('hex')
-  return `${salt}:${derived}`
-}
-
-function verifyPassword(password, stored) {
-  const [salt, key] = String(stored || '').split(':')
-  if (!salt || !key) return false
-  const derived = crypto.scryptSync(password, salt, 64)
-  const keyBuf = Buffer.from(key, 'hex')
-  return keyBuf.length === derived.length && crypto.timingSafeEqual(keyBuf, derived)
-}
-
-function createInitialDb(env) {
-  const adminEmail = (env.ADMIN_EMAIL || 'admin@jiajan.in').trim().toLowerCase()
-  const adminPassword = (env.ADMIN_PASSWORD || 'admin123').trim()
+async function createInitialDb(env) {
+  const adminEmail = (env.ADMIN_EMAIL || 'admin@jiajan.in').toLowerCase()
+  const adminPassword = (env.ADMIN_PASSWORD || 'admin123')
 
   const products = ALL_PRODUCTS.map((p, idx) => ({
     id: idx + 1,
@@ -229,7 +183,7 @@ function createInitialDb(env) {
       {
         id: 1,
         email: adminEmail,
-        passwordHash: hashPassword(adminPassword),
+        passwordHash: await hashPassword(adminPassword),
         role: 'admin',
         fullName: 'JiaJan Admin',
         phone: '7558888422',
@@ -242,7 +196,7 @@ function createInitialDb(env) {
     orders: [],
     reviews: [],
     shippingSettings: {
-      pickupPincode: (env.PICKUP_PINCODE || '683550').trim(),
+      pickupPincode: (env.PICKUP_PINCODE || '683550'),
       packagingTareGrams: Number(env.PACKAGING_TARE_GRAMS || 60),
       freeShippingThreshold: Number(env.FREE_SHIPPING_THRESHOLD || 0),
       courierMode: 'cheapest',
@@ -251,10 +205,10 @@ function createInitialDb(env) {
   }
 }
 
-function loadDb(env) {
+async function loadDb(env) {
   if (!existsSync(DB_PATH)) {
     mkdirSync('data', { recursive: true })
-    const initial = createInitialDb(env)
+    const initial = await createInitialDb(env)
     writeFileSync(DB_PATH, JSON.stringify(initial, null, 2), 'utf8')
     return initial
   }
@@ -284,7 +238,7 @@ function ensureUserAddresses(u) {
         id: 1,
         label: 'Home',
         fullName: u.fullName || 'Customer',
-        phone: normalizePhone10(u.phone || ''),
+        phone: phone10(u.phone || ''),
         address: u.address || u.town,
         town: u.town,
         state: stateFor('', u.pin),
@@ -316,11 +270,10 @@ function syncDefaultAddress(u) {
 
 function publicUser(u) {
   if (!u) return null
-  const email = String(u.email || '')
   const addresses = [...ensureUserAddresses(u)].sort((a, b) => Number(Boolean(b.isDefault)) - Number(Boolean(a.isDefault)) || b.id - a.id)
   return {
     id: u.id,
-    email: email.endsWith('@phone.jiajan.in') ? '' : email,
+    email: isPhoneAccountEmail(u.email) ? '' : u.email,
     role: u.role,
     fullName: u.fullName || '',
     phone: u.phone || '',
@@ -334,9 +287,9 @@ function publicUser(u) {
 
 function readRawBody(req) {
   return new Promise((resolve, reject) => {
-    let raw = ''
-    req.on('data', (chunk) => { raw += chunk })
-    req.on('end', () => resolve(raw))
+    const chunks = []
+    req.on('data', (chunk) => { chunks.push(chunk) })
+    req.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')))
     req.on('error', reject)
   })
 }
@@ -347,53 +300,26 @@ async function readJson(req) {
   return JSON.parse(raw)
 }
 
-async function createRazorpayOrder(env, amountPaise, receipt, notes = {}) {
-  const keyId = (env.RAZORPAY_KEY_ID || '').trim()
-  const keySecret = (env.RAZORPAY_KEY_SECRET || '').trim()
-  if (!keyId || !keySecret) {
-    const err = new Error('RAZORPAY_NOT_CONFIGURED')
-    err.code = 'RAZORPAY_NOT_CONFIGURED'
-    throw err
-  }
-  const auth = Buffer.from(`${keyId}:${keySecret}`).toString('base64')
-  const res = await fetch('https://api.razorpay.com/v1/orders', {
-    method: 'POST',
-    headers: {
-      Authorization: `Basic ${auth}`,
-      'Content-Type': 'application/json',
-      Accept: 'application/json',
-    },
-    body: JSON.stringify({ amount: amountPaise, currency: 'INR', receipt, notes }),
-    signal: AbortSignal.timeout(10000),
-  })
-  const data = await res.json().catch(() => ({}))
-  if (!res.ok || !data.id) {
-    throw new Error(data?.error?.description || `Razorpay order creation failed (HTTP ${res.status})`)
-  }
-  return { order: data, keyId }
-}
-
 function validateCustomerDetails(body) {
-  const text = (key) => String(body[key] ?? '').trim()
-  const pin = text('pin')
+  const pin = text(body.pin)
   const data = {
-    name: text('name'),
-    phone: normalizePhone10(body.phone),
-    email: text('email').toLowerCase(),
-    address: text('address'),
-    town: text('town'),
-    state: stateFor(text('state'), pin),
+    name: text(body.name),
+    phone: phone10(body.phone),
+    email: text(body.email).toLowerCase(),
+    address: text(body.address),
+    town: text(body.town),
+    state: stateFor(text(body.state), pin),
     pin,
-    gift: text('gift'),
-    note: text('note'),
+    gift: text(body.gift),
+    note: text(body.note),
   }
   if (data.name.length < 2) return { error: 'Please enter your full name.' }
-  if (!/^[6-9]\d{9}$/.test(data.phone)) return { error: 'Please enter a valid 10-digit mobile number for courier updates.' }
+  if (!isMobile(data.phone)) return { error: 'Please enter a valid 10-digit mobile number for courier updates.' }
   if (data.address.length < 5) return { error: 'Please enter your house/street delivery address.' }
   if (data.town.length < 2) return { error: 'Please enter your town or city.' }
   if (!isValidPincode(pin)) return { error: 'Please enter a valid 6-digit PIN code.' }
-  if (data.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.email)) return { error: 'Please enter a valid email address.' }
-  for (const [key, label, max] of [['name', 'name', 120], ['email', 'email', 190], ['address', 'address', 500], ['town', 'town', 120], ['state', 'state', 80], ['gift', 'gift tag', 160], ['note', 'delivery note', 500]]) {
+  if (data.email && !isEmail(data.email)) return { error: 'Please enter a valid email address.' }
+  for (const [key, label, max] of [['name', 'name', 120], ['address', 'address', 500], ['town', 'town', 120], ['state', 'state', 80], ['gift', 'gift tag', 160], ['note', 'delivery note', 500]]) {
     if (data[key].length > max) return { error: `Your ${label} is too long. Please keep it under ${max} letters.` }
   }
   return { data }
@@ -434,9 +360,9 @@ function readCart(db, items, needPrices = true) {
 }
 
 /** Delivery fee for this bag and PIN. The bag screen and the checkout both ask here. */
-async function quoteDelivery(env, db, cart, pin, cod) {
+async function quoteDelivery(courier, db, cart, pin, cod) {
   const settings = db.shippingSettings
-  const ask = (withCod) => fetchShiprocketRate(env, {
+  const ask = (withCod) => courier.rate({
     pickupPostcode: settings.pickupPincode,
     deliveryPostcode: pin,
     weight: cart.metrics.appliedWeightKg,
@@ -493,15 +419,15 @@ function newAccountDetails(env, db, user, body, cust) {
   if (password && password.length < 6) return { error: 'Password must be at least 6 characters.', status: 400 }
   const email = cust.email || phoneAccountEmail(cust.phone)
   if (isAdminEmail(env, email)) return { error: 'This email is kept for the shop owner. Please use another email or continue as guest.', status: 409 }
-  if (db.users.some((u) => u.email === email || (u.phoneVerifiedAt && normalizePhone10(u.phone) === cust.phone))) return { error: HAS_ACCOUNT, status: 409 }
+  if (db.users.some((u) => u.email === email || (u.phoneVerifiedAt && phone10(u.phone) === cust.phone))) return { error: HAS_ACCOUNT, status: 409 }
   return { account: { email, password: password || crypto.randomBytes(24).toString('hex') } }
 }
 
-function createAccount(db, account, cust) {
+async function createAccount(db, account, cust) {
   const user = {
     id: db.nextUserId++,
     email: account.email,
-    passwordHash: hashPassword(account.password),
+    passwordHash: await hashPassword(account.password),
     role: 'customer',
     fullName: cust.name,
     phone: cust.phone,
@@ -531,22 +457,23 @@ export function createLocalApiMiddleware(env) {
   let last = Promise.resolve()
   return (req, res, next) => {
     const pathname = (req.url || '').split('?')[0]
-    if (!pathname.startsWith('/api/') || pathname === '/api/products.php' || pathname === '/api/shipping-rate.php') return handle(req, res, next)
+    if (!pathname.startsWith('/api/') || pathname === '/api/products' || pathname === '/api/shipping-rate') return handle(req, res, next)
     last = last.then(() => handle(req, res, next)).catch(() => {})
     return last
   }
 }
 
 function createHandler(env) {
+  const courier = createCourier(env)
   return async (req, res, next) => {
     const pathname = (req.url || '').split('?')[0]
     if (!pathname.startsWith('/api/')) return next()
 
     try {
-      const db = loadDb(env)
+      const db = await loadDb(env)
 
-      // 1. GET /api/products.php
-      if (pathname === '/api/products.php' && req.method === 'GET') {
+      // 1. GET /api/products
+      if (pathname === '/api/products' && req.method === 'GET') {
         return sendJson(res, {
           products: db.products.filter((p) => p.isActive),
           shippingSettings: {
@@ -558,8 +485,8 @@ function createHandler(env) {
         })
       }
 
-      // 2. POST /api/shipping-rate.php
-      if (pathname === '/api/shipping-rate.php' && req.method === 'POST') {
+      // 2. POST /api/shipping-rate
+      if (pathname === '/api/shipping-rate' && req.method === 'POST') {
         const body = await readJson(req)
         const pin = String(body.deliveryPostcode || '').trim()
         if (!isValidPincode(pin)) {
@@ -570,7 +497,7 @@ function createHandler(env) {
 
         const settings = db.shippingSettings
         try {
-          const quote = await quoteDelivery(env, db, cart, pin, Boolean(settings.codEnabled && body.cod))
+          const quote = await quoteDelivery(courier, db, cart, pin, Boolean(settings.codEnabled && body.cod))
           if (!quote.serviceable) return sendJson(res, { ...quote, ...cart.metrics })
           return sendJson(res, {
             serviceable: true,
@@ -601,8 +528,8 @@ function createHandler(env) {
         }
       }
 
-      // 3. /api/auth.php
-      if (pathname === '/api/auth.php') {
+      // 3. /api/auth
+      if (pathname === '/api/auth') {
         if (req.method === 'GET') {
           return sendJson(res, { user: publicUser(getSessionUser(req, db)) })
         }
@@ -626,15 +553,15 @@ function createHandler(env) {
           const email = String(body.email || '').trim().toLowerCase()
           const password = String(body.password || '')
           const fullName = String(body.fullName || '').trim()
-          const phone = normalizePhone10(body.phone)
+          const phone = phone10(body.phone)
           const address = String(body.address || '').trim()
           const town = String(body.town || '').trim()
           const pin = String(body.pin || '').trim()
 
-          if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return sendJson(res, { error: 'Please enter a valid email address.' }, 400)
+          if (!isEmail(email)) return sendJson(res, { error: 'Please enter a valid email address.' }, 400)
           if (password.length < 6) return sendJson(res, { error: 'Password must be at least 6 characters.' }, 400)
           if (fullName.length < 2) return sendJson(res, { error: 'Please enter your name.' }, 400)
-          if (phone && !/^[6-9]\d{9}$/.test(phone)) return sendJson(res, { error: 'Please enter a valid 10-digit mobile number, or leave it empty.' }, 400)
+          if (phone && !isMobile(phone)) return sendJson(res, { error: 'Please enter a valid 10-digit mobile number, or leave it empty.' }, 400)
           if (pin && !isValidPincode(pin)) return sendJson(res, { error: 'PIN code must be 6 digits.' }, 400)
           if (isAdminEmail(env, email)) return sendJson(res, { error: 'This email is kept for the shop owner.' }, 403)
           if (db.users.some((u) => u.email === email)) return sendJson(res, { error: 'An account with this email already exists.' }, 409)
@@ -642,7 +569,7 @@ function createHandler(env) {
           const user = {
             id: db.nextUserId++,
             email,
-            passwordHash: hashPassword(password),
+            passwordHash: await hashPassword(password),
             role: 'customer',
             fullName,
             phone,
@@ -660,7 +587,7 @@ function createHandler(env) {
           const email = String(body.email || '').trim().toLowerCase()
           const password = String(body.password || '')
           const user = db.users.find((u) => u.email === email)
-          if (!user || !verifyPassword(password, user.passwordHash)) {
+          if (!user || !(await checkPassword(password, user.passwordHash))) {
             return sendJson(res, { error: 'Incorrect email or password.' }, 401)
           }
           const cookie = setSessionCookie(db, user.id)
@@ -668,8 +595,8 @@ function createHandler(env) {
         }
 
         if (action === 'send-whatsapp-otp') {
-          const phone = normalizePhone10(body.phone)
-          if (!/^[6-9]\d{9}$/.test(phone)) {
+          const phone = phone10(body.phone)
+          if (!isMobile(phone)) {
             return sendJson(res, { error: 'Please enter a valid 10-digit WhatsApp mobile number.' }, 400)
           }
           const now = Date.now()
@@ -683,7 +610,7 @@ function createHandler(env) {
             return sendJson(res, { error: 'Too many OTP requests for this number. Please try again in an hour.' }, 429)
           }
 
-          const otp = String(crypto.randomInt(100000, 1000000))
+          const otp = String(crypto.randomInt(1_000_000)).padStart(6, '0')
           const waRes = await sendWhatsAppLoginOtp(env, phone, otp)
           const devMode = Boolean(!waRes.ok && waRes.unconfigured)
           if (!waRes.ok && !waRes.unconfigured) {
@@ -691,14 +618,14 @@ function createHandler(env) {
           }
 
           devOtpStore.set(phone, {
-            otpHash: hashPassword(otp),
+            otpHash: await hashPassword(otp),
             attempts: 0,
             sentAt: now,
             expiresAt: now + 5 * 60_000,
             recentSends: [...recentSends, now],
           })
 
-          const isExistingUser = db.users.some((u) => u.email === phoneAccountEmail(phone) || (u.phoneVerifiedAt && normalizePhone10(u.phone) === phone))
+          const isExistingUser = db.users.some((u) => u.email === phoneAccountEmail(phone) || (u.phoneVerifiedAt && phone10(u.phone) === phone))
           return sendJson(res, {
             ok: true,
             phone,
@@ -710,10 +637,10 @@ function createHandler(env) {
         }
 
         if (action === 'verify-whatsapp-otp') {
-          const phone = normalizePhone10(body.phone)
+          const phone = phone10(body.phone)
           const otp = String(body.otp || '').replace(/\D/g, '')
           const fullName = String(body.fullName || '').trim()
-          if (!/^[6-9]\d{9}$/.test(phone) || otp.length !== 6) {
+          if (!isMobile(phone) || otp.length !== 6) {
             return sendJson(res, { error: 'Enter a valid 10-digit mobile number and 6-digit OTP.' }, 400)
           }
           const rec = devOtpStore.get(phone)
@@ -725,14 +652,14 @@ function createHandler(env) {
             devOtpStore.delete(phone)
             return sendJson(res, { error: 'Too many incorrect attempts. Please request a new OTP.' }, 429)
           }
-          if (!verifyPassword(otp, rec.otpHash)) {
+          if (!(await checkPassword(otp, rec.otpHash))) {
             rec.attempts++
             return sendJson(res, { error: 'Incorrect OTP. Please check WhatsApp and try again.' }, 401)
           }
 
           devOtpStore.delete(phone)
           // The code proves who holds this number. Accounts that only typed it in are never opened with it.
-          let user = db.users.find((u) => u.phoneVerifiedAt && normalizePhone10(u.phone) === phone)
+          let user = db.users.find((u) => u.phoneVerifiedAt && phone10(u.phone) === phone)
           const me = getSessionUser(req, db)
           if (me) {
             if (user && user.id !== me.id) {
@@ -745,7 +672,7 @@ function createHandler(env) {
           }
           if (!user) {
             const email = phoneAccountEmail(phone)
-            const passwordHash = hashPassword(crypto.randomBytes(24).toString('hex'))
+            const passwordHash = await hashPassword(crypto.randomBytes(24).toString('hex'))
             user = db.users.find((u) => u.email === email)
             if (user) {
               // Made at checkout but never proven: from now on only the holder of the number gets in.
@@ -771,14 +698,14 @@ function createHandler(env) {
           if (!user) return sendJson(res, { error: 'Please sign in first.' }, 401)
           const label = String(body.label || 'Home').trim() || 'Home'
           const fullName = String(body.fullName || '').trim()
-          const phone = normalizePhone10(body.phone || '')
+          const phone = phone10(body.phone || '')
           const address = String(body.address || '').trim()
           const town = String(body.town || '').trim()
           const pin = String(body.pin || '').trim()
           const state = stateFor(String(body.state || '').trim(), pin)
 
           if (fullName.length < 2) return sendJson(res, { error: 'Enter recipient full name.' }, 400)
-          if (!/^[6-9]\d{9}$/.test(phone)) return sendJson(res, { error: 'Enter a valid 10-digit mobile number.' }, 400)
+          if (!isMobile(phone)) return sendJson(res, { error: 'Enter a valid 10-digit mobile number.' }, 400)
           if (address.length < 5) return sendJson(res, { error: 'Enter house / street address.' }, 400)
           if (town.length < 2) return sendJson(res, { error: 'Enter town or city.' }, 400)
           if (!isValidPincode(pin)) return sendJson(res, { error: 'Enter a valid 6-digit PIN code.' }, 400)
@@ -835,8 +762,8 @@ function createHandler(env) {
           if (fullName.length < 2) return sendJson(res, { error: 'Enter your name.' }, 400)
           if (pin && !isValidPincode(pin)) return sendJson(res, { error: 'Enter a valid 6-digit PIN code.' }, 400)
 
-          const phone = normalizePhone10(body.phone)
-          if (user.phoneVerifiedAt && phone !== normalizePhone10(user.phone)) {
+          const phone = phone10(body.phone)
+          if (user.phoneVerifiedAt && phone !== phone10(user.phone)) {
             return sendJson(res, { error: 'To change your number, please confirm the new one with a WhatsApp code.' }, 400)
           }
           user.fullName = fullName
@@ -851,8 +778,8 @@ function createHandler(env) {
         return sendJson(res, { error: 'Unknown auth action.' }, 400)
       }
 
-      // 4. /api/orders.php
-      if (pathname === '/api/orders.php') {
+      // 4. /api/orders
+      if (pathname === '/api/orders') {
         const user = getSessionUser(req, db)
         if (req.method === 'GET') {
           const reqUrl = new URL(req.url, 'http://localhost')
@@ -871,13 +798,9 @@ function createHandler(env) {
 
             let tracking = null
             if (reqUrl.searchParams.get('track') && order.awbCode) {
-              tracking = await trackShiprocketAwb(env, order.awbCode).catch(() => ({ available: false }))
-              const now = String(tracking.currentStatus || '').trim().toUpperCase()
-              if (['ready_to_pickup', 'shipped'].includes(order.status) && now === 'DELIVERED') {
-                await setOrderStatus(env, req, db, order, 'delivered')
-              } else if (order.status === 'ready_to_pickup' && ['PICKED UP', 'SHIPPED', 'IN TRANSIT', 'OUT FOR DELIVERY'].includes(now)) {
-                await setOrderStatus(env, req, db, order, 'shipped')
-              }
+              tracking = await courier.track(order.awbCode).catch(() => ({ available: false }))
+              const next = statusFromCourier(order.status, tracking.currentStatus)
+              if (next) await setOrderStatus(env, req, db, order, next)
             }
             return sendJson(res, {
               order: orderOut(env, order, isAdmin),
@@ -905,8 +828,8 @@ function createHandler(env) {
         return sendJson(res, { ok: true, order: orderOut(env, order, user.role === 'admin') })
       }
 
-      // 4b. /api/checkout.php (Razorpay Prepaid + Cash on Delivery + Owner WhatsApp Alert)
-      if (pathname === '/api/checkout.php') {
+      // 4b. /api/checkout (Razorpay Prepaid + Cash on Delivery + Owner WhatsApp Alert)
+      if (pathname === '/api/checkout') {
         if (req.method !== 'POST') return sendJson(res, { error: 'Method not allowed' }, 405)
         const user = getSessionUser(req, db)
         const body = await readJson(req)
@@ -924,7 +847,7 @@ function createHandler(env) {
             razorpayOrderId: order.razorpayOrderId,
             amountPaise: order.grandTotal * 100,
             currency: 'INR',
-            keyId: (env.RAZORPAY_KEY_ID || '').trim(),
+            keyId: env.RAZORPAY_KEY_ID,
             subtotal: order.subtotal,
             shippingFee: order.shippingFee,
             grandTotal: order.grandTotal,
@@ -953,7 +876,7 @@ function createHandler(env) {
 
           let quote
           try {
-            quote = await quoteDelivery(env, db, cart, cust.pin, isCod)
+            quote = await quoteDelivery(courier, db, cart, cust.pin, isCod)
           } catch (err) {
             if (err.code !== 'SHIPROCKET_NOT_CONFIGURED') {
               return sendJson(res, { error: 'We could not get the delivery fee from the courier just now. Your bag is safe, please try again in a minute.', busy: true }, 502)
@@ -973,12 +896,11 @@ function createHandler(env) {
             }, 409)
           }
 
-          const orderNumber = newOrderNumber(db)
+          const orderNumber = newOrderNumber()
           let razorpayOrderId = null
           if (!isCod) {
             try {
-              const rzp = await createRazorpayOrder(env, grandTotal * 100, orderNumber, { order_number: orderNumber, customer_name: cust.name, pin: cust.pin })
-              razorpayOrderId = rzp.order.id
+              razorpayOrderId = await createRazorpayOrder(env, grandTotal * 100, orderNumber, { order_number: orderNumber, customer_name: cust.name, pin: cust.pin })
             } catch (err) {
               if (err.code === 'RAZORPAY_NOT_CONFIGURED') {
                 return sendJson(res, {
@@ -990,7 +912,7 @@ function createHandler(env) {
             }
           }
 
-          const buyer = reg.account ? createAccount(db, reg.account, cust) : user
+          const buyer = reg.account ? await createAccount(db, reg.account, cust) : user
           const order = {
             id: db.nextOrderId++,
             orderNumber,
@@ -1048,13 +970,10 @@ function createHandler(env) {
           if (!rzpOrderId || !rzpPaymentId || !rzpSignature) {
             return sendJson(res, { error: 'Missing Razorpay payment verification fields.' }, 400)
           }
-          const keySecret = (env.RAZORPAY_KEY_SECRET || '').trim()
+          const keySecret = env.RAZORPAY_KEY_SECRET
           if (!keySecret) return sendJson(res, { error: 'Razorpay secret is not configured.' }, 500)
 
-          const expected = crypto.createHmac('sha256', keySecret).update(`${rzpOrderId}|${rzpPaymentId}`).digest('hex')
-          const a = Buffer.from(expected, 'utf8')
-          const b = Buffer.from(rzpSignature, 'utf8')
-          if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
+          if (!sameSecret(hmac(keySecret, `${rzpOrderId}|${rzpPaymentId}`), rzpSignature)) {
             return sendJson(res, { error: 'Payment signature verification failed. Please contact JiaJan if money was deducted.' }, 400)
           }
 
@@ -1069,18 +988,15 @@ function createHandler(env) {
         return sendJson(res, { error: 'Unknown checkout action.' }, 400)
       }
 
-      // 4c. /api/whatsapp-webhook.php (Meta verification + "Ready to Pick Up" button handler)
-      if (pathname === '/api/whatsapp-webhook.php') {
+      // 4c. /api/whatsapp-webhook (Meta verification + "Ready to Pick Up" button handler)
+      if (pathname === '/api/whatsapp-webhook') {
         if (req.method === 'GET') {
           const reqUrl = new URL(req.url, 'http://localhost')
-          const mode = reqUrl.searchParams.get('hub.mode') || reqUrl.searchParams.get('hub_mode') || ''
-          const token = reqUrl.searchParams.get('hub.verify_token') || reqUrl.searchParams.get('hub_verify_token') || ''
-          const challenge = reqUrl.searchParams.get('hub.challenge') || reqUrl.searchParams.get('hub_challenge') || ''
-          const expected = (env.WHATSAPP_VERIFY_TOKEN || 'jiajan_wa_verify_2026').trim()
-          if (mode === 'subscribe' && token === expected) {
+          const expected = env.WHATSAPP_VERIFY_TOKEN || 'jiajan_wa_verify_2026'
+          if (reqUrl.searchParams.get('hub.mode') === 'subscribe' && reqUrl.searchParams.get('hub.verify_token') === expected) {
             res.statusCode = 200
             res.setHeader('Content-Type', 'text/plain; charset=utf-8')
-            return res.end(challenge)
+            return res.end(reqUrl.searchParams.get('hub.challenge') || '')
           }
           res.statusCode = 403
           return res.end('Forbidden')
@@ -1088,53 +1004,33 @@ function createHandler(env) {
         if (req.method !== 'POST') return sendJson(res, { error: 'Method not allowed' }, 405)
 
         const raw = await readRawBody(req)
-        const appSecret = (env.WHATSAPP_APP_SECRET || '').trim()
+        const appSecret = env.WHATSAPP_APP_SECRET
         if (!appSecret) return sendJson(res, { error: 'WHATSAPP_APP_SECRET is not configured.' }, 403)
         const sigHeader = String(req.headers['x-hub-signature-256'] || '')
-        const expected = 'sha256=' + crypto.createHmac('sha256', appSecret).update(raw).digest('hex')
-        if (sigHeader !== expected) return sendJson(res, { error: 'Invalid webhook signature.' }, 403)
+        if (!sameSecret(sigHeader, `sha256=${hmac(appSecret, raw)}`)) return sendJson(res, { error: 'Invalid webhook signature.' }, 403)
 
-        const payload = JSON.parse(raw || '{}')
-        const ownerDigits = String(env.OWNER_WHATSAPP_NUMBER || '917558888422').replace(/\D/g, '')
         const handled = []
-
-        for (const entry of payload.entry || []) {
-          for (const change of entry.changes || []) {
-            for (const msg of change?.value?.messages || []) {
-              const from = String(msg.from || '').replace(/\D/g, '')
-              if (ownerDigits && from && !from.endsWith(ownerDigits.slice(-10))) continue
-              let buttonId = ''
-              if (msg.type === 'interactive' && msg.interactive?.type === 'button_reply') {
-                buttonId = String(msg.interactive.button_reply.id || '')
-              } else if (msg.type === 'button') {
-                buttonId = String(msg.button?.payload || '')
-              }
-              if (!buttonId.startsWith('READY_PICKUP:')) continue
-              const orderNumber = buttonId.slice('READY_PICKUP:'.length).trim()
-              const order = db.orders.find((o) => o.orderNumber === orderNumber)
-              if (!order) continue
-
-              try {
-                handled.push(await readyToPickup(env, req, db, order))
-              } catch (err) {
-                await sendOwnerText(env, `Could not schedule Shiprocket pickup for #${orderNumber}: ${err.message}`).catch(() => {})
-                handled.push({ orderNumber, error: err.message })
-              }
-            }
+        for (const orderNumber of pressedPickupButtons(env, JSON.parse(raw || '{}'))) {
+          const order = db.orders.find((o) => o.orderNumber === orderNumber)
+          if (!order) continue
+          try {
+            handled.push(await readyToPickup(env, courier, req, db, order))
+          } catch (err) {
+            await sendOwnerText(env, `Could not schedule Shiprocket pickup for #${orderNumber}: ${err.message}`).catch(() => {})
+            handled.push({ orderNumber, error: err.message })
           }
         }
         return sendJson(res, { ok: true, handled })
       }
 
-      // 4d. /api/razorpay-webhook.php
-      if (pathname === '/api/razorpay-webhook.php') {
+      // 4d. /api/razorpay-webhook
+      if (pathname === '/api/razorpay-webhook') {
         if (req.method !== 'POST') return sendJson(res, { error: 'Method not allowed' }, 405)
         const raw = await readRawBody(req)
-        const secret = (env.RAZORPAY_WEBHOOK_SECRET || '').trim()
+        const secret = env.RAZORPAY_WEBHOOK_SECRET
         if (!secret) return sendJson(res, { error: 'RAZORPAY_WEBHOOK_SECRET not configured.' }, 500)
         const sig = String(req.headers['x-razorpay-signature'] || '')
-        const expected = crypto.createHmac('sha256', secret).update(raw).digest('hex')
-        if (sig !== expected) return sendJson(res, { error: 'Invalid webhook signature.' }, 403)
+        if (!sameSecret(sig, hmac(secret, raw))) return sendJson(res, { error: 'Invalid webhook signature.' }, 403)
         const event = JSON.parse(raw || '{}')
         if (event.event === 'payment.captured') {
           const payment = event?.payload?.payment?.entity || {}
@@ -1144,8 +1040,8 @@ function createHandler(env) {
         return sendJson(res, { ok: true })
       }
 
-      // 5. /api/admin.php
-      if (pathname === '/api/admin.php') {
+      // 5. /api/admin
+      if (pathname === '/api/admin') {
         const user = getSessionUser(req, db)
         if (!user || user.role !== 'admin') {
           return sendJson(res, { error: 'Admin access required.' }, 403)
@@ -1179,11 +1075,11 @@ function createHandler(env) {
             products: db.products,
             shippingSettings: db.shippingSettings,
             integrations: {
-              razorpay: Boolean((env.RAZORPAY_KEY_ID || '').trim() && (env.RAZORPAY_KEY_SECRET || '').trim()),
-              shiprocket: Boolean((env.SHIPROCKET_EMAIL || '').trim() && (env.SHIPROCKET_PASSWORD || '').trim()),
+              razorpay: Boolean(env.RAZORPAY_KEY_ID && env.RAZORPAY_KEY_SECRET),
+              shiprocket: Boolean(env.SHIPROCKET_EMAIL && env.SHIPROCKET_PASSWORD),
               whatsapp: isWhatsAppConfigured(env),
-              whatsappTemplate: Boolean((env.WHATSAPP_ORDER_TEMPLATE || '').trim()),
-              ownerWhatsApp: (env.OWNER_WHATSAPP_NUMBER || '917558888422').trim(),
+              whatsappTemplate: Boolean(env.WHATSAPP_ORDER_TEMPLATE),
+              ownerWhatsApp: (env.OWNER_WHATSAPP_NUMBER || '917558888422'),
               email: isEmailConfigured(env),
             },
           })
@@ -1343,7 +1239,7 @@ function createHandler(env) {
           if (!order) return sendJson(res, { error: 'Order not found.' }, 404)
           const orderUrl = buildOrderUrl(env, req, order.orderNumber)
           const reviewLinks = reviewLinksFor(env, req, db, order)
-          const reviewWaUrl = buildDeliveredReviewWaUrl(order, orderUrl, reviewLinks)
+          const reviewWaUrl = deliveredReviewWaUrl(order, orderUrl, reviewLinks)
           const wa = await sendCustomerOrderWhatsApp(env, order, orderUrl, 'delivered', reviewLinks).catch((err) => ({ ok: false, error: err.message }))
           return sendJson(res, {
             ok: true,
@@ -1360,7 +1256,7 @@ function createHandler(env) {
           const order = db.orders.find((o) => o.id === Number(body.id))
           if (!order) return sendJson(res, { error: 'Order not found.' }, 404)
           try {
-            return sendJson(res, await readyToPickup(env, req, db, order))
+            return sendJson(res, await readyToPickup(env, courier, req, db, order))
           } catch (err) {
             if (err.code === 'SHIPROCKET_NOT_CONFIGURED') {
               return sendJson(res, {
@@ -1403,8 +1299,8 @@ function createHandler(env) {
         return sendJson(res, { error: 'Unknown admin action.' }, 400)
       }
 
-      // Verified buyer product reviews (/api/reviews.php)
-      if (pathname === '/api/reviews.php') {
+      // Verified buyer product reviews (/api/reviews)
+      if (pathname === '/api/reviews') {
         if (!Array.isArray(db.reviews)) db.reviews = []
         const user = getSessionUser(req, db)
         // A delivered order with this product unlocks the review; otherwise the newest one on its way is returned.
@@ -1466,14 +1362,14 @@ function createHandler(env) {
           const body = await readJson(req)
           const slug = String(body.productSlug || body.product || '').trim()
           const rating = Math.round(Number(body.rating))
-          const title = String(body.title || '').trim().slice(0, 140)
-          const text = String(body.body || '').trim()
+          const title = cut(text(body.title), 140)
+          const words = text(body.body)
 
           if (!slug) return sendJson(res, { error: 'Invalid product.' }, 400)
           if (!Number.isFinite(rating) || rating < 1 || rating > 5) {
             return sendJson(res, { error: 'Please select a star rating between 1 and 5.' }, 400)
           }
-          if (text.length < 5 || text.length > 1000) {
+          if (words.length < 5 || words.length > 1000) {
             return sendJson(res, { error: 'Please write a review between 5 and 1000 characters.' }, 400)
           }
 
@@ -1494,7 +1390,7 @@ function createHandler(env) {
           if (existing) {
             existing.rating = rating
             existing.title = title
-            existing.body = text
+            existing.body = words
             existing.authorName = authorName
             if (order?.status === 'delivered') Object.assign(existing, { orderId: order.id, orderNumber: order.orderNumber })
             existing.updatedAt = now
@@ -1509,7 +1405,7 @@ function createHandler(env) {
               authorName,
               rating,
               title,
-              body: text,
+              body: words,
               createdAt: now,
               updatedAt: now,
             })

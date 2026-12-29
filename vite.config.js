@@ -1,12 +1,16 @@
 import { copyFileSync, existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs'
-import { defineConfig, loadEnv } from 'vite'
+import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
-import { SITE_URL } from './site.config.js'
 import { HOUSE, PRODUCTS, RANGES, bySlug, hasPhoto } from './src/data/catalog.js'
 import { PATHS, pageInfo } from './src/data/pages.js'
 import { FIRST, FRONT_SIZES } from './src/data/stage.js'
 import { fullName, priceLabel } from './src/lib/order.js'
 import { createLocalApiMiddleware } from './server/local-api.js'
+import { settings } from './server/settings.js'
+import { SITE_URL as FIXED_URL } from './site.config.js'
+
+// On the host the address can also come from the SITE_URL setting.
+const SITE_URL = (settings.SITE_URL || FIXED_URL).replace(/\/+$/, '')
 
 const escape = (text) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 const script = (data) => `<script type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', ...data }).replace(/</g, '\\u003c')}</script>`
@@ -213,30 +217,9 @@ function localApiServer(env) {
   }
 }
 
-// Parse .env literally (no $VAR expansion) so passwords containing '$' stay intact.
-function readRawDotEnv(path = '.env') {
-  if (!existsSync(path)) return {}
-  const out = {}
-  for (const line of readFileSync(path, 'utf8').split(/\r?\n/)) {
-    const trimmed = line.trim()
-    if (!trimmed || trimmed.startsWith('#') || !trimmed.includes('=')) continue
-    const idx = trimmed.indexOf('=')
-    const key = trimmed.slice(0, idx).trim()
-    let val = trimmed.slice(idx + 1).trim()
-    if ((val.startsWith("'") && val.endsWith("'")) || (val.startsWith('"') && val.endsWith('"'))) {
-      val = val.slice(1, -1)
-    }
-    out[key] = val
-  }
-  return out
-}
-
-export default defineConfig(({ mode }) => {
-  const env = { ...loadEnv(mode, process.cwd(), ''), ...readRawDotEnv('.env') }
-  return {
-    plugins: [react(), pageFiles(), imagePicker(), localApiServer(env)],
-    server: { port: 5190, strictPort: true },
-    // legacy/ keeps old copies of the site; do not scan their HTML.
-    optimizeDeps: { entries: ['index.html'] },
-  }
+export default defineConfig({
+  plugins: [react(), pageFiles(), imagePicker(), localApiServer(settings)],
+  server: { port: 5190, strictPort: true },
+  // legacy/ keeps old copies of the site; do not scan their HTML.
+  optimizeDeps: { entries: ['index.html'] },
 })

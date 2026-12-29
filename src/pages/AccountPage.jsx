@@ -100,7 +100,7 @@ export function AccountPage({ search = '' }) {
     setOrdersLoading(true)
     setOrdersError(null)
     try {
-      setOrders((await api('/api/orders.php')).orders || [])
+      setOrders((await api('/api/orders')).orders || [])
     } catch (err) {
       setOrdersError(err.message)
     } finally {

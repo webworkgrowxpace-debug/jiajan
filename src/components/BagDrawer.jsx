@@ -135,7 +135,7 @@ export function BagDrawer({ onShop }) {
     const controller = new AbortController()
     const timer = window.setTimeout(async () => {
       try {
-        const data = await api('/api/shipping-rate.php', {
+        const data = await api('/api/shipping-rate', {
           body: {
             deliveryPostcode: activePin,
             items: lines.map((l) => ({ sku: l.sku, qty: l.qty })),
@@ -291,7 +291,7 @@ export function BagDrawer({ onShop }) {
     }
     payload.requestId = orderTryId(JSON.stringify([effectiveMode, payload]))
     if (createAccount) Object.assign(payload, { createAccount: true, accountPassword })
-    const send = (body, retries) => api('/api/checkout.php', { body, retries, onWait: () => setCrowded(true) })
+    const send = (body, retries) => api('/api/checkout', { body, retries, onWait: () => setCrowded(true) })
 
     setCheckoutBusy(true)
     try {

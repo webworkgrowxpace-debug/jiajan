@@ -1,15 +1,20 @@
 # JiaJan
 
-The shop for JiaJan: herbal lip colour, soaps, hair care, bath care, solid perfume and home care, made by hand in Chelamattom, Perumbavoor. Visitors fill a bag and send the order as one WhatsApp message to 75588 88422. There is no online payment.
+The shop for JiaJan: herbal lip colour, soaps, hair care, bath care, solid perfume and home care, made by hand in Chelamattom, Perumbavoor. Visitors fill a bag and order with Razorpay or Cash on Delivery. Shiprocket gives the delivery fee and collects the parcel.
+
+React + Vite in front, Node.js (Express) + MySQL behind it.
 
 ## Run it
 
 ```
 npm install
 npm run dev      # http://localhost:5190
-npm run build    # static site in dist/
+npm run build    # website into dist/
+npm start        # the live server: website + API on port 3000, needs MySQL
 npm run lint
 ```
+
+`npm run dev` needs no MySQL. It keeps its data in `data/local-db.json`, and uses the accounts in `.env` if there are any. Orders on it with real keys are real.
 
 ## Setup on a new Windows laptop
 
@@ -20,19 +25,24 @@ npm run lint
 
 ## Before it goes live
 
-Put the live address in `site.config.js`. Link previews on WhatsApp and Instagram, and the sitemap, need it.
+Follow `docs/HOSTINGER-DEPLOY.md`. All settings are listed in `.env.example`. `SITE_URL` is the live address: links in messages, link previews and the sitemap need it.
 
 ## Pages
 
 - `/`: home.
-- `/shop`: all 29 products with search and sort. `?c=lips`, `soap`, `hair`, `bath`, `perfume` or `home` opens one range.
+- `/shop`: all products with search and sort. `?c=lips`, `soap`, `hair`, `bath`, `perfume` or `home` opens one range.
 - `/product/<name>`: one page for each product.
+- `/account`, `/order/<number>`, `/admin`: customer account, order with tracking, and the owner's screen.
 
-The build writes a real HTML file for each page, so `dist/` can go on any static host at the domain root.
+The build writes a real HTML file for each page. The server puts today's name, price and photo into the link preview of each product.
 
 ## Where things live
 
-- `src/data/catalog.js`: every product, price and the contact details.
+- `server/index.js`: starts the live server. `server/app.js` lists its addresses, `server/api/` answers them.
+- `server/orders.js`: what happens after an order: messages, courier, tracking, reviews.
+- `server/local-api.js`: the same API for `npm run dev`.
+- `database/`: tables and first products for MySQL.
+- `src/data/catalog.js`: the first list of products and prices, and the contact details.
 - `src/data/media.json`: which pictures and film each product has. The picture tools write it.
 - `src/data/stage.js`: the products at the top of the home page, and where each one lies.
 - `src/data/pages.js`: page titles, descriptions and share pictures.
@@ -49,4 +59,4 @@ The build writes a real HTML file for each page, so `dist/` can go on any static
 
 ## Changing a price
 
-Edit the product in `src/data/catalog.js`. A size with `price: null` shows "Ask the price".
+Change it in `/admin`. A size without a price shows "Ask the price".

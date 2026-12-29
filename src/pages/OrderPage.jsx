@@ -50,7 +50,7 @@ export function OrderPage({ orderNumber, search }) {
     try {
       const qs = new URLSearchParams({ order: orderNumber, track: '1' })
       if (token) qs.set('token', token)
-      const data = await api(`/api/orders.php?${qs}`)
+      const data = await api(`/api/orders?${qs}`)
       setOrder(data.order)
       setTracking(data.tracking || null)
       setCanAdmin(Boolean(data.canAdmin))
@@ -70,7 +70,7 @@ export function OrderPage({ orderNumber, search }) {
     setBusy(true)
     setError(null)
     try {
-      await api('/api/orders.php', { body: { action: 'claim', order: orderNumber, token } })
+      await api('/api/orders', { body: { action: 'claim', order: orderNumber, token } })
       setCanClaim(false)
       setNotice('Saved. You can find this order in My account from now on.')
     } catch (err) {
@@ -85,7 +85,7 @@ export function OrderPage({ orderNumber, search }) {
     setError(null)
     setNotice(null)
     try {
-      const res = await fetch('/api/admin.php', {
+      const res = await fetch('/api/admin', {
         method: 'POST',
         credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json' },

@@ -8,7 +8,7 @@ import { isValidPincode } from '../lib/shipping'
 import { Link } from '../lib/router'
 
 async function adminPost(payload) {
-  const res = await fetch('/api/admin.php', {
+  const res = await fetch('/api/admin', {
     method: 'POST',
     credentials: 'same-origin',
     headers: { 'Content-Type': 'application/json' },
@@ -53,7 +53,7 @@ export function AdminPage() {
     setLoading(true)
     setError(null)
     try {
-      const res = await fetch('/api/admin.php', { credentials: 'same-origin' })
+      const res = await fetch('/api/admin', { credentials: 'same-origin' })
       const json = await res.json().catch(() => ({}))
       if (!res.ok) throw new Error(json.error || 'Could not load admin dashboard')
       setData(json)
@@ -94,7 +94,7 @@ export function AdminPage() {
     if (!statsOnly) setOrdersBusy(true)
     try {
       const qs = new URLSearchParams({ view: 'orders', status: orderFilter === 'all' ? '' : orderFilter, q: orderSearch.trim(), before: String(before) })
-      const list = await api(`/api/admin.php?${qs}`)
+      const list = await api(`/api/admin?${qs}`)
       if (ask !== orderAsk.current) return
       setData((curr) => ({
         ...curr,
@@ -340,7 +340,7 @@ export function AdminPage() {
       return
     }
     try {
-      const res = await fetch('/api/shipping-rate.php', {
+      const res = await fetch('/api/shipping-rate', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ deliveryPostcode: testPin, items: [{ sku: testSku, qty: Number(testQty) || 1 }], cod: false }),
@@ -699,7 +699,7 @@ export function AdminPage() {
                 </div>
               </div>
               <p className="meta">
-                WhatsApp Webhook URL: <code>{window.location.origin}/api/whatsapp-webhook.php</code> · Razorpay Webhook URL: <code>{window.location.origin}/api/razorpay-webhook.php</code>
+                WhatsApp Webhook URL: <code>{window.location.origin}/api/whatsapp-webhook</code> · Razorpay Webhook URL: <code>{window.location.origin}/api/razorpay-webhook</code>
               </p>
             </div>
           )}
