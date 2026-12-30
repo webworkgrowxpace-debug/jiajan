@@ -5,9 +5,10 @@ import {
 } from '../common.js'
 import { query, row, transaction, value } from '../db.js'
 import { Reply, stop } from '../http.js'
+import { isEmailConfigured, sendSignupCode } from '../mailer.js'
 import { currentUser, requireUser, signIn, signOut } from '../session.js'
 import { settings } from '../settings.js'
-import { sendWhatsAppLoginOtp } from '../whatsapp.js'
+import { canSendWhatsApp, sendWhatsAppLoginOtp } from '../whatsapp.js'
 
 const userById = (id) => row('SELECT * FROM users WHERE id = ?', [id])
 
@@ -41,8 +42,11 @@ const answerWith = async (id) => ({ user: await publicUser(await userById(id)) }
 
 export async function getAuth(req) {
   const user = await currentUser(req)
-  return { user: user && await publicUser(user) }
+  return { user: user && await publicUser(user), otp: codeWays() }
 }
+
+/** Where a new customer can get the code. Without a mailbox or WhatsApp in the settings nobody could get one there. */
+const codeWays = () => ({ email: isEmailConfigured(settings), phone: canSendWhatsApp(settings) })
 
 export async function postAuth(req, res) {
   const action = Object.hasOwn(ACTIONS, text(req.body.action)) ? ACTIONS[req.body.action] : null
@@ -60,12 +64,62 @@ async function firstAddress(user) {
   )
 }
 
-/** Exactly one address is the default, and the account shows it. The account keeps its own name and number: an address can be a friend's. */
+/** Exactly one address is the default, and the account shows it. The account keeps its own name and number: an address can be a friend's, and the account's number can open it. */
 async function syncDefaultAddress(userId, run) {
   const [first] = await run('SELECT * FROM user_addresses WHERE user_id = ? ORDER BY is_default DESC, id DESC LIMIT 1', [userId])
   if (first && !first.is_default) await run('UPDATE user_addresses SET is_default = 1 WHERE id = ?', [first.id])
   await run('UPDATE users SET address = ?, town = ?, pin = ? WHERE id = ?', [first?.address ?? '', first?.town ?? '', first?.pin ?? '', userId])
-  if (first) await run("UPDATE users SET phone = ? WHERE id = ? AND phone = ''", [first.phone, userId])
+}
+
+const RESEND_SECONDS = 30
+const WHATSAPP = { table: 'whatsapp_otps', column: 'phone', name: 'number', minutes: 5, where: 'WhatsApp' }
+const EMAIL = { table: 'email_otps', column: 'email', name: 'email', minutes: 10, where: 'your email' }
+
+/** Sends a new 6-digit code to a number or an email, and keeps it only when it was sent. */
+async function sendCode({ table, column, name, minutes }, to, send) {
+  await query(`DELETE FROM ${table} WHERE created_at < NOW() - INTERVAL 1 DAY`)
+  const age = await value(`SELECT TIMESTAMPDIFF(SECOND, MAX(created_at), NOW()) FROM ${table} WHERE ${column} = ?`, [to])
+  if (age !== null && age < RESEND_SECONDS) stop(429, `Please wait ${RESEND_SECONDS - age}s before requesting another OTP.`, { retryAfter: RESEND_SECONDS - age })
+  if (await value(`SELECT COUNT(*) FROM ${table} WHERE ${column} = ? AND created_at > NOW() - INTERVAL 1 HOUR`, [to]) >= 5) {
+    stop(429, `Too many OTP requests for this ${name}. Please try again in an hour.`)
+  }
+  const otp = String(crypto.randomInt(1_000_000)).padStart(6, '0')
+  const hash = await hashPassword(otp)
+  const sent = await send(otp)
+  if (sent.ok) await query(`INSERT INTO ${table} (${column}, otp_hash, expires_at) VALUES (?, ?, NOW() + INTERVAL ${minutes} MINUTE)`, [to, hash])
+  return sent
+}
+
+/** Goes on only with the right code. It works once. */
+async function checkCode({ table, column, where }, to, otp) {
+  const sent = await row(`SELECT * FROM ${table} WHERE ${column} = ? AND expires_at > NOW() ORDER BY id DESC LIMIT 1`, [to])
+  if (!sent) stop(400, 'OTP expired or not found. Please request a new OTP.')
+  // The try is counted before the code is compared, so guessing in parallel gives no extra tries.
+  const { affectedRows } = await query(`UPDATE ${table} SET attempts = attempts + 1 WHERE id = ? AND attempts < 5`, [sent.id])
+  if (affectedRows === 0) stop(429, 'Too many incorrect attempts. Please request a new OTP.')
+  if (!(await checkPassword(otp, sent.otp_hash))) stop(401, `Incorrect OTP. Please check ${where} and try again.`)
+  // A code works once, also when it is sent twice at the same moment.
+  if ((await query(`DELETE FROM ${table} WHERE id = ?`, [sent.id])).affectedRows === 0) stop(400, 'OTP expired or not found. Please request a new OTP.')
+  await query(`DELETE FROM ${table} WHERE ${column} = ?`, [to])
+}
+
+/** An account made only by a WhatsApp code, with nothing saved in it. */
+async function isEmptyPhoneAccount(user) {
+  return isPhoneAccountEmail(user.email) && !(await value(
+    'SELECT 1 FROM orders WHERE user_id = ? UNION ALL SELECT 1 FROM user_addresses WHERE user_id = ? UNION ALL SELECT 1 FROM product_reviews WHERE user_id = ? LIMIT 1',
+    [user.id, user.id, user.id],
+  ))
+}
+
+/** The account a WhatsApp code opens: the one that proved this number, else the oldest one registered with it. */
+async function accountFor(phone) {
+  const all = await query('SELECT * FROM users WHERE phone = ? OR email = ? ORDER BY id', [phone, phoneAccountEmail(phone)])
+  const proven = all.find((u) => u.phone_verified_at && u.phone === phone)
+  const typed = all.filter((u) => !u.phone_verified_at)
+  const registered = typed.find((u) => u.role !== 'admin') ?? typed[0]
+  if (!proven) return registered ?? all[0] ?? null
+  // Before, the code made a second, empty account next to the registered one. Then the registered one opens.
+  return registered && registered.id < proven.id && await isEmptyPhoneAccount(proven) ? registered : proven
 }
 
 const ACTIONS = {
@@ -93,6 +147,20 @@ const ACTIONS = {
     const taken = 'An account with this email already exists.'
     if (await value('SELECT 1 FROM users WHERE email = ?', [email])) stop(409, taken)
 
+    // The customer chooses where the code goes: to the email or to the WhatsApp number.
+    const can = codeWays()
+    const by = ['email', 'phone'].find((way) => way === body.verifyBy && can[way]) ?? (can.email ? 'email' : can.phone ? 'phone' : null)
+    if (by === 'phone' && !phone) stop(400, 'Please enter your WhatsApp number. The OTP goes there.')
+
+    // An account made only with the WhatsApp code of this number gets the email and password below, once the code proves it is the same person.
+    const holder = phone ? await row('SELECT * FROM users WHERE phone = ? AND phone_verified_at IS NOT NULL ORDER BY id LIMIT 1', [phone]) : null
+    const phoneOnly = Boolean(holder) && isPhoneAccountEmail(holder.email)
+    if (holder && !(phoneOnly && by === 'phone')) {
+      stop(409, phoneOnly && can.phone
+        ? 'This mobile number already has an account. Choose WhatsApp OTP to add your email to it, or leave the number empty.'
+        : 'This mobile number already has an account. Please sign in, or leave the number empty.')
+    }
+
     // Signing up with ADMIN_EMAIL makes the owner's account, and only the holder of ADMIN_PASSWORD can do that.
     const role = isAdminEmail(settings, email) ? 'admin' : 'customer'
     if (role === 'admin' && !(settings.ADMIN_PASSWORD && sameSecret(settings.ADMIN_PASSWORD, pass))) {
@@ -100,13 +168,39 @@ const ACTIONS = {
       stop(403, 'This email is kept for the shop owner.')
     }
 
+    if (by) {
+      const [way, to] = by === 'phone' ? [WHATSAPP, phone] : [EMAIL, email]
+      const code = text(body.code).replace(/\D/g, '')
+      if (!code) {
+        const sent = await sendCode(way, to, (otp) => (by === 'phone' ? sendWhatsAppLoginOtp(settings, phone, otp) : sendSignupCode(settings, email, otp, EMAIL.minutes)))
+        if (!sent.ok) {
+          console.error('JiaJan sign-up code:', sent.error)
+          stop(502, `We could not send the OTP to this ${by === 'phone' ? 'WhatsApp number' : 'email'}. Please check it and try again.`)
+        }
+        return new Reply(202, { needsCode: true, by, to, cooldownSeconds: RESEND_SECONDS, expiresInSeconds: way.minutes * 60 })
+      }
+      await checkCode(way, to, code)
+    }
+    const phoneProven = by === 'phone'
+
     const hash = await hashPassword(pass)
-    let id
+    // Until now this person used only the number: that account goes on with the email and password, so its orders and addresses stay.
+    const mine = phoneProven ? holder ?? await row('SELECT * FROM users WHERE email = ? AND phone_verified_at IS NULL', [phoneAccountEmail(phone)]) : null
+    let id = mine?.id
     try {
-      ({ insertId: id } = await query(
-        'INSERT INTO users (email, password_hash, role, full_name, phone, address, town, pin) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-        [email, hash, role, fullName, phone, address, town, pin],
-      ))
+      if (mine) {
+        const home = mine.town ? [mine.address, mine.town, mine.pin] : [address, town, pin]
+        await query(
+          'UPDATE users SET email = ?, password_hash = ?, role = ?, full_name = ?, phone = ?, phone_verified_at = NOW(), address = ?, town = ?, pin = ? WHERE id = ?',
+          [email, hash, role, fullName, phone, ...home, id],
+        )
+        await query('DELETE FROM user_sessions WHERE user_id = ?', [id])
+      } else {
+        ({ insertId: id } = await query(
+          `INSERT INTO users (email, password_hash, role, full_name, phone, phone_verified_at, address, town, pin) VALUES (?, ?, ?, ?, ?, ${phoneProven ? 'NOW()' : 'NULL'}, ?, ?, ?)`,
+          [email, hash, role, fullName, phone, address, town, pin],
+        ))
+      }
     } catch (err) {
       if (err.code === 'ER_DUP_ENTRY') stop(409, taken) // the button was tapped twice
       throw err
@@ -126,30 +220,16 @@ const ACTIONS = {
   async 'send-whatsapp-otp'(req) {
     const phone = phone10(req.body.phone)
     if (!isMobile(phone)) stop(400, 'Please enter a valid 10-digit WhatsApp mobile number.')
-    await query('DELETE FROM whatsapp_otps WHERE created_at < NOW() - INTERVAL 1 DAY')
-
-    const age = await value('SELECT TIMESTAMPDIFF(SECOND, MAX(created_at), NOW()) FROM whatsapp_otps WHERE phone = ?', [phone])
-    if (age !== null && age < 30) stop(429, `Please wait ${30 - age}s before requesting another OTP.`, { retryAfter: 30 - age })
-    if (await value('SELECT COUNT(*) FROM whatsapp_otps WHERE phone = ? AND created_at > NOW() - INTERVAL 1 HOUR', [phone]) >= 5) {
-      stop(429, 'Too many OTP requests for this number. Please try again in an hour.')
-    }
-
-    const otp = String(crypto.randomInt(1_000_000)).padStart(6, '0')
-    const hash = await hashPassword(otp)
-    const sent = await sendWhatsAppLoginOtp(settings, phone, otp)
+    const sent = await sendCode(WHATSAPP, phone, (otp) => sendWhatsAppLoginOtp(settings, phone, otp))
     if (sent.unconfigured) stop(503, 'WhatsApp OTP is not configured yet. Please sign in with Email & Password.', { unconfigured: true })
     if (!sent.ok) stop(502, sent.error || 'Could not send OTP on WhatsApp right now.', { unconfigured: false })
-    await query('INSERT INTO whatsapp_otps (phone, otp_hash, expires_at) VALUES (?, ?, NOW() + INTERVAL 5 MINUTE)', [phone, hash])
 
     return {
       ok: true,
       phone,
-      isExistingUser: Boolean(await value(
-        'SELECT 1 FROM users WHERE (phone = ? AND phone_verified_at IS NOT NULL) OR email = ? LIMIT 1',
-        [phone, phoneAccountEmail(phone)],
-      )),
-      cooldownSeconds: 30,
-      expiresInSeconds: 300,
+      isExistingUser: Boolean(await accountFor(phone)),
+      cooldownSeconds: RESEND_SECONDS,
+      expiresInSeconds: WHATSAPP.minutes * 60,
     }
   },
 
@@ -159,30 +239,25 @@ const ACTIONS = {
     const typedName = text(req.body.fullName)
     if (!isMobile(phone) || otp.length !== 6) stop(400, 'Enter a valid 10-digit mobile number and 6-digit OTP.')
 
-    const sent = await row('SELECT * FROM whatsapp_otps WHERE phone = ? AND expires_at > NOW() ORDER BY id DESC LIMIT 1', [phone])
-    if (!sent) stop(400, 'OTP expired or not found. Please request a new OTP.')
-    // The try is counted before the code is compared, so guessing in parallel gives no extra tries.
-    const { affectedRows } = await query('UPDATE whatsapp_otps SET attempts = attempts + 1 WHERE id = ? AND attempts < 5', [sent.id])
-    if (affectedRows === 0) stop(429, 'Too many incorrect attempts. Please request a new OTP.')
-    if (!(await checkPassword(otp, sent.otp_hash))) stop(401, 'Incorrect OTP. Please check WhatsApp and try again.')
-    // A code works once, also when it is sent twice at the same moment.
-    if ((await query('DELETE FROM whatsapp_otps WHERE id = ?', [sent.id])).affectedRows === 0) stop(400, 'OTP expired or not found. Please request a new OTP.')
-    await query('DELETE FROM whatsapp_otps WHERE phone = ?', [phone])
+    await checkCode(WHATSAPP, phone, otp)
 
-    // The code proves who holds this number. Accounts that only typed it in are never opened with it.
-    let user = await row('SELECT * FROM users WHERE phone = ? AND phone_verified_at IS NOT NULL ORDER BY id LIMIT 1', [phone])
     const me = await currentUser(req)
     if (me) {
       // Signed in already: this adds the number to the open account.
-      if (user && user.id !== me.id) stop(409, 'This number already has its own account. Sign out, then sign in with WhatsApp to open it.')
+      const other = await row('SELECT * FROM users WHERE phone = ? AND phone_verified_at IS NOT NULL AND id <> ? ORDER BY id LIMIT 1', [phone, me.id])
+      if (other) {
+        if (!(await isEmptyPhoneAccount(other))) stop(409, 'This number already has its own account. Sign out, then sign in with WhatsApp to open it.')
+        await query("UPDATE users SET phone = '', phone_verified_at = NULL WHERE id = ?", [other.id])
+      }
       await query('UPDATE users SET phone = ?, phone_verified_at = NOW() WHERE id = ?', [phone, me.id])
       return answerWith(me.id)
     }
 
-    if (!user) {
-      const email = phoneAccountEmail(phone)
+    let user = await accountFor(phone)
+    if (user?.role === 'admin' && !user.phone_verified_at) stop(403, "This number is on the shop owner's account. Please sign in with email and password, then confirm this number there once.")
+    // Registered with email: it opens, but its number stays unproven. So whoever typed in a stranger's number never gets that person's guest orders.
+    if (!user || (isPhoneAccountEmail(user.email) && !(user.phone_verified_at && user.phone === phone))) {
       const hash = await hashPassword(crypto.randomBytes(24).toString('hex'))
-      user = await row('SELECT * FROM users WHERE email = ?', [email])
       if (user) {
         // Made at checkout with this number but never proven. From now on only the holder of the number gets in.
         await query('UPDATE users SET phone = ?, phone_verified_at = NOW(), password_hash = ? WHERE id = ?', [phone, hash, user.id])
@@ -190,7 +265,7 @@ const ACTIONS = {
       } else {
         const { insertId } = await query(
           "INSERT INTO users (email, password_hash, role, full_name, phone, phone_verified_at) VALUES (?, ?, 'customer', ?, ?, NOW())",
-          [email, hash, `JiaJan Customer ${phone.slice(-4)}`, phone],
+          [phoneAccountEmail(phone), hash, `JiaJan Customer ${phone.slice(-4)}`, phone],
         )
         user = await userById(insertId)
       }
@@ -268,7 +343,7 @@ const ACTIONS = {
     const town = text(body.town)
     const pin = text(body.pin)
     if (fullName.length < 2) stop(400, 'Enter your name.')
-    if (me.phone_verified_at && phone !== me.phone) stop(400, 'To change your number, please confirm the new one with a WhatsApp code.')
+    if (phone !== me.phone && (me.phone_verified_at || (phone && canSendWhatsApp(settings)))) stop(400, 'To change your number, please confirm the new one with a WhatsApp code.')
     if (phone && !isMobile(phone)) stop(400, 'Please enter a valid 10-digit mobile number, or leave it empty.')
     if (pin && !isValidPincode(pin)) stop(400, 'Enter a valid 6-digit PIN code.')
     if (fullName.length > 120 || address.length > 500 || town.length > 120) stop(400, 'One of the details is too long. Please shorten it.')

@@ -510,6 +510,7 @@ body:has(.bag-bar) .footer { padding-bottom: 120px; }
 .phone-prefix { display: grid; place-items: center; padding: 0 12px; background: var(--soft); color: var(--ink); font-weight: 600; border-right: 1px solid var(--line); }
 .phone-input-wrap input { border: 0 !important; flex: 1; min-width: 0; border-radius: 0 !important; }
 .otp-banner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 14px; background: var(--soft); border-radius: var(--corner); font-size: 0.92rem; }
+.otp-banner strong { overflow-wrap: anywhere; }
 .otp-input { letter-spacing: 0.35em; font-weight: 700; font-size: 1.15rem !important; text-align: center; }
 
 /* Saved addresses in Account Dashboard & BagDrawer */

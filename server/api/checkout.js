@@ -54,7 +54,7 @@ async function readNewAccount(body, customer) {
   if (password && password.length < 6) stop(400, 'Password must be at least 6 characters.')
   const email = customer.email || phoneAccountEmail(customer.phone)
   if (isAdminEmail(settings, email)) stop(409, 'This email is kept for the shop owner. Please use another email or continue as guest.')
-  if (await value('SELECT 1 FROM users WHERE email = ? OR (phone = ? AND phone_verified_at IS NOT NULL) LIMIT 1', [email, customer.phone])) stop(409, HAS_ACCOUNT)
+  if (await value('SELECT 1 FROM users WHERE email = ? OR phone = ? LIMIT 1', [email, customer.phone])) stop(409, HAS_ACCOUNT)
   return { email, hash: await hashPassword(password || crypto.randomBytes(24).toString('hex')) }
 }
 

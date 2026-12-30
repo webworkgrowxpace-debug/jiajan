@@ -76,7 +76,8 @@ ADMIN_EMAIL=your-admin-email@example.com
 # Only somebody who signs up with this exact password can become admin
 ADMIN_PASSWORD=choose-a-long-password
 
-# Customer Email Order Receipts (Hostinger free mailbox -> smtp.hostinger.com:465)
+# Order emails, and the code that new customers get when they create an account with email (Hostinger free mailbox -> smtp.hostinger.com:465)
+# New customers choose email or WhatsApp for the code. With only one of the two set up, that one is used; with none, an account is made without a code
 SMTP_HOST=smtp.hostinger.com
 SMTP_PORT=465
 SMTP_USER=orders@yourdomain.com
@@ -120,7 +121,7 @@ Photos that you upload in Admin are kept in the database, so an update never del
    - *(When you tap **Ready to Pick Up** on WhatsApp, Meta immediately calls `/api/whatsapp-webhook` → creates the Shiprocket shipment → assigns AWB → schedules courier pickup → replies back on WhatsApp with the AWB tracking number & printable Label PDF link!)*
 5. **Create the WhatsApp Login OTP Template (Recommended for 24/7 Customer OTP Login):**
    - In **WhatsApp Manager → Message Templates → Create Template → Authentication**, name it `jiajan_login_otp` (Language: `English`), select **Copy code** button, and set `WHATSAPP_OTP_TEMPLATE=jiajan_login_otp` in the environment variables.
-   - Customers can now sign in with just their 10-digit WhatsApp number + 6-digit OTP!
+   - Customers can now sign in with just their 10-digit WhatsApp number + 6-digit OTP! New customers can also choose WhatsApp for the code when they create an account.
 
 ---
 

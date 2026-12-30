@@ -1,4 +1,4 @@
-// Order emails to the customer, through the mailbox in SMTP_HOST, SMTP_USER and SMTP_PASS.
+// Order emails and sign-up codes to the customer, through the mailbox in SMTP_HOST, SMTP_USER and SMTP_PASS.
 
 import nodemailer from 'nodemailer'
 import { escapeHtml as e, isEmail, isPhoneAccountEmail } from './common.js'
@@ -67,20 +67,38 @@ const LETTERS = {
   delivered: (n) => [`Delivered: Your JiaJan order #${n} — share your review!`, 'Your JiaJan order has been delivered', 'thank you for ordering handmade herbal care from JiaJan! We would love to hear your verified review.'],
 }
 
+async function send(env, mail) {
+  try {
+    await mailbox(env).sendMail({ from: { name: env.MAIL_FROM_NAME || 'JiaJan Herbal Care', address: env.MAIL_FROM || env.SMTP_USER }, ...mail })
+    return { ok: true }
+  } catch (err) {
+    return { ok: false, error: err.message }
+  }
+}
+
+export function sendSignupCode(env, to, code, minutes) {
+  return send(env, {
+    to,
+    subject: `${code} is your JiaJan code`,
+    text: `Your code to create a JiaJan account is ${code}. It works for ${minutes} minutes.\n\nIf you did not ask for it, please ignore this email.`,
+    html: `<!doctype html><html><body style="margin:0;padding:24px;background:#f6efed;font-family:-apple-system,Segoe UI,Roboto,sans-serif;color:#2b1613;">
+<div style="max-width:460px;margin:0 auto;background:#ffffff;border:1px solid #e6d8d2;border-radius:10px;padding:28px;">
+<h1 style="margin:0 0 10px;font-size:22px;">Your JiaJan code</h1>
+<p style="margin:0;font-size:15px;line-height:1.5;color:#57413b;">Enter this code to create your account:</p>
+<p style="margin:16px 0;font-size:32px;font-weight:700;letter-spacing:0.2em;">${e(code)}</p>
+<p style="margin:0;font-size:14px;line-height:1.5;color:#57413b;">It works for ${minutes} minutes. If you did not ask for it, please ignore this email.</p>
+</div></body></html>`,
+  })
+}
+
 export async function sendCustomerOrderEmail(env, order, orderUrl, event = 'confirmed', reviewLinks = []) {
   const to = String(order.email || '').trim()
   if (!isEmail(to) || isPhoneAccountEmail(to)) return { ok: false, skipped: true }
   if (!isEmailConfigured(env)) return { ok: false, unconfigured: true, error: 'SMTP credentials not configured' }
   const [subject, headline, intro] = LETTERS[event](order.orderNumber)
-  try {
-    await mailbox(env).sendMail({
-      from: { name: env.MAIL_FROM_NAME || 'JiaJan Herbal Care', address: env.MAIL_FROM || env.SMTP_USER },
-      to,
-      subject,
-      html: orderHtml(order, orderUrl, headline, `Hi ${order.customerName || 'Customer'}, ${intro}`, event === 'delivered' ? reviewLinks : []),
-    })
-    return { ok: true }
-  } catch (err) {
-    return { ok: false, error: err.message }
-  }
+  return send(env, {
+    to,
+    subject,
+    html: orderHtml(order, orderUrl, headline, `Hi ${order.customerName || 'Customer'}, ${intro}`, event === 'delivered' ? reviewLinks : []),
+  })
 }

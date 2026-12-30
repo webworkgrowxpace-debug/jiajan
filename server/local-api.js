@@ -8,7 +8,7 @@ import { calculateParcelMetrics, isValidPincode } from '../src/lib/shipping.js'
 import {
   checkPassword, cut, hashPassword, hmac, isAdminEmail, isEmail, isMobile, isPhoneAccountEmail, newOrderNumber, phone10, phoneAccountEmail, receiptToken, sameSecret, stateFor, text,
 } from './common.js'
-import { isEmailConfigured, sendCustomerOrderEmail } from './mailer.js'
+import { isEmailConfigured, sendCustomerOrderEmail, sendSignupCode } from './mailer.js'
 import { createRazorpayOrder } from './razorpay.js'
 import { createCourier, statusFromCourier } from './shiprocket.js'
 import {
@@ -29,6 +29,43 @@ function buildOrderUrl(env, req, orderNumber) {
 const DB_PATH = 'data/local-db.json'
 const COOKIE_NAME = 'jiajan_dev_sid'
 const devOtpStore = new Map()
+
+/** Sends a code to a number or an email. Without WhatsApp or a mailbox in .env, the page shows the code itself (devOtp). */
+async function sendCode(to, { name, minutes }, send) {
+  const now = Date.now()
+  const before = devOtpStore.get(to)
+  if (before && now - before.sentAt < 30_000) {
+    const wait = Math.ceil((30_000 - (now - before.sentAt)) / 1000)
+    return { status: 429, body: { error: `Please wait ${wait}s before requesting another OTP.`, retryAfter: wait } }
+  }
+  const recentSends = (before?.recentSends || []).filter((t) => now - t < 3600_000)
+  if (recentSends.length >= 5) return { status: 429, body: { error: `Too many OTP requests for this ${name}. Please try again in an hour.` } }
+
+  const otp = String(crypto.randomInt(1_000_000)).padStart(6, '0')
+  const sent = await send(otp)
+  if (!sent.ok && !sent.unconfigured) return { status: 502, body: { error: sent.error || 'Could not send the OTP.' } }
+  devOtpStore.set(to, { otpHash: await hashPassword(otp), attempts: 0, sentAt: now, expiresAt: now + minutes * 60_000, recentSends: [...recentSends, now] })
+  return { body: { cooldownSeconds: 30, expiresInSeconds: minutes * 60, ...(sent.ok ? {} : { devMode: true, devOtp: otp }) } }
+}
+
+/** What is wrong with the typed code, or null when it is right. It works once. */
+async function codeProblem(to, otp, where) {
+  const rec = devOtpStore.get(to)
+  if (!rec || Date.now() > rec.expiresAt) {
+    devOtpStore.delete(to)
+    return { status: 400, body: { error: 'OTP expired or not found. Please request a new OTP.' } }
+  }
+  if (rec.attempts >= 5) {
+    devOtpStore.delete(to)
+    return { status: 429, body: { error: 'Too many incorrect attempts. Please request a new OTP.' } }
+  }
+  if (!(await checkPassword(otp, rec.otpHash))) {
+    rec.attempts++
+    return { status: 401, body: { error: `Incorrect OTP. Please check ${where} and try again.` } }
+  }
+  devOtpStore.delete(to)
+  return null
+}
 
 /** Orders placed while signed in, or sent to a number this customer has proven with a WhatsApp code. */
 function isOwnOrder(user, order) {
@@ -261,8 +298,7 @@ function syncDefaultAddress(u) {
     def = list[0]
     def.isDefault = true
   }
-  // The account keeps its own name and number: a delivery address can be a friend's.
-  if (!u.phone) u.phone = def.phone
+  // The account keeps its own name and number: a delivery address can be a friend's, and the account's number can open it.
   u.address = def.address
   u.town = def.town
   u.pin = def.pin
@@ -410,6 +446,21 @@ function setSessionCookie(db, userId) {
   return `${COOKIE_NAME}=${sid}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${365 * 86400}`
 }
 
+/** An account made only by a WhatsApp code, with nothing saved in it. */
+const isEmptyPhoneAccount = (db, user) => isPhoneAccountEmail(user.email) && !user.addresses?.length
+  && ![...(db.orders || []), ...(db.reviews || [])].some((x) => x.userId === user.id)
+
+/** The account a WhatsApp code opens: the one that proved this number, else the oldest one registered with it. */
+function accountFor(db, phone) {
+  const all = db.users.filter((u) => phone10(u.phone) === phone || u.email === phoneAccountEmail(phone)).sort((a, b) => a.id - b.id)
+  const proven = all.find((u) => u.phoneVerifiedAt && phone10(u.phone) === phone)
+  const typed = all.filter((u) => !u.phoneVerifiedAt)
+  const registered = typed.find((u) => u.role !== 'admin') ?? typed[0]
+  if (!proven) return registered ?? all[0] ?? null
+  // Before, the code made a second, empty account next to the registered one. Then the registered one opens.
+  return registered && registered.id < proven.id && isEmptyPhoneAccount(db, proven) ? registered : proven
+}
+
 const HAS_ACCOUNT = 'You already have an account with this email or mobile number. Please sign in, or choose "Continue as guest".'
 
 /** "Register & save" at checkout: only checks. The account is made together with the order. */
@@ -419,7 +470,7 @@ function newAccountDetails(env, db, user, body, cust) {
   if (password && password.length < 6) return { error: 'Password must be at least 6 characters.', status: 400 }
   const email = cust.email || phoneAccountEmail(cust.phone)
   if (isAdminEmail(env, email)) return { error: 'This email is kept for the shop owner. Please use another email or continue as guest.', status: 409 }
-  if (db.users.some((u) => u.email === email || (u.phoneVerifiedAt && phone10(u.phone) === cust.phone))) return { error: HAS_ACCOUNT, status: 409 }
+  if (db.users.some((u) => u.email === email || phone10(u.phone) === cust.phone)) return { error: HAS_ACCOUNT, status: 409 }
   return { account: { email, password: password || crypto.randomBytes(24).toString('hex') } }
 }
 
@@ -531,7 +582,7 @@ function createHandler(env) {
       // 3. /api/auth
       if (pathname === '/api/auth') {
         if (req.method === 'GET') {
-          return sendJson(res, { user: publicUser(getSessionUser(req, db)) })
+          return sendJson(res, { user: publicUser(getSessionUser(req, db)), otp: { email: true, phone: true } }) // the page shows the code itself when it cannot be sent
         }
         if (req.method !== 'POST') return sendJson(res, { error: 'Method not allowed' }, 405)
 
@@ -566,19 +617,33 @@ function createHandler(env) {
           if (isAdminEmail(env, email)) return sendJson(res, { error: 'This email is kept for the shop owner.' }, 403)
           if (db.users.some((u) => u.email === email)) return sendJson(res, { error: 'An account with this email already exists.' }, 409)
 
-          const user = {
-            id: db.nextUserId++,
-            email,
-            passwordHash: await hashPassword(password),
-            role: 'customer',
-            fullName,
-            phone,
-            address,
-            town,
-            pin,
-            createdAt: new Date().toISOString(),
+          const by = body.verifyBy === 'phone' ? 'phone' : 'email'
+          if (by === 'phone' && !phone) return sendJson(res, { error: 'Please enter your WhatsApp number. The OTP goes there.' }, 400)
+          const holder = phone && db.users.find((u) => u.phoneVerifiedAt && phone10(u.phone) === phone)
+          if (holder && !isPhoneAccountEmail(holder.email)) return sendJson(res, { error: 'This mobile number already has an account. Please sign in, or leave the number empty.' }, 409)
+          if (holder && by !== 'phone') return sendJson(res, { error: 'This mobile number already has an account. Choose WhatsApp OTP to add your email to it, or leave the number empty.' }, 409)
+
+          const to = by === 'phone' ? phone : email
+          const code = String(body.code || '').replace(/\D/g, '')
+          if (!code) {
+            const sent = by === 'phone'
+              ? await sendCode(phone, { name: 'number', minutes: 5 }, (otp) => sendWhatsAppLoginOtp(env, phone, otp))
+              : await sendCode(email, { name: 'email', minutes: 10 }, async (otp) => (isEmailConfigured(env) ? sendSignupCode(env, email, otp, 10) : { ok: false, unconfigured: true }))
+            return sendJson(res, sent.status ? sent.body : { needsCode: true, by, to, ...sent.body }, sent.status || 202)
           }
-          db.users.push(user)
+          const problem = await codeProblem(to, code, by === 'phone' ? 'WhatsApp' : 'your email')
+          if (problem) return sendJson(res, problem.body, problem.status)
+
+          // Until now this person used only the number: that account goes on with the email and password, so its orders and addresses stay.
+          let user = by === 'phone' ? holder ?? db.users.find((u) => u.email === phoneAccountEmail(phone) && !u.phoneVerifiedAt) : null
+          if (user) {
+            for (const [sid, id] of Object.entries(db.sessions || {})) if (id === user.id) delete db.sessions[sid]
+          } else {
+            user = { id: db.nextUserId++, role: 'customer', createdAt: new Date().toISOString() }
+            db.users.push(user)
+          }
+          Object.assign(user, { email, passwordHash: await hashPassword(password), fullName, phone }, user.town ? {} : { address, town, pin })
+          if (by === 'phone') user.phoneVerifiedAt = new Date().toISOString()
           const cookie = setSessionCookie(db, user.id)
           return sendJson(res, { user: publicUser(user) }, 201, { 'Set-Cookie': cookie })
         }
@@ -599,41 +664,9 @@ function createHandler(env) {
           if (!isMobile(phone)) {
             return sendJson(res, { error: 'Please enter a valid 10-digit WhatsApp mobile number.' }, 400)
           }
-          const now = Date.now()
-          const existingRec = devOtpStore.get(phone)
-          if (existingRec && now - existingRec.sentAt < 30_000) {
-            const wait = Math.ceil((30_000 - (now - existingRec.sentAt)) / 1000)
-            return sendJson(res, { error: `Please wait ${wait}s before requesting another OTP.`, retryAfter: wait }, 429)
-          }
-          const recentSends = (existingRec?.recentSends || []).filter((t) => now - t < 3600_000)
-          if (recentSends.length >= 5) {
-            return sendJson(res, { error: 'Too many OTP requests for this number. Please try again in an hour.' }, 429)
-          }
-
-          const otp = String(crypto.randomInt(1_000_000)).padStart(6, '0')
-          const waRes = await sendWhatsAppLoginOtp(env, phone, otp)
-          const devMode = Boolean(!waRes.ok && waRes.unconfigured)
-          if (!waRes.ok && !waRes.unconfigured) {
-            return sendJson(res, { error: waRes.error || 'Could not send OTP on WhatsApp.' }, 502)
-          }
-
-          devOtpStore.set(phone, {
-            otpHash: await hashPassword(otp),
-            attempts: 0,
-            sentAt: now,
-            expiresAt: now + 5 * 60_000,
-            recentSends: [...recentSends, now],
-          })
-
-          const isExistingUser = db.users.some((u) => u.email === phoneAccountEmail(phone) || (u.phoneVerifiedAt && phone10(u.phone) === phone))
-          return sendJson(res, {
-            ok: true,
-            phone,
-            isExistingUser,
-            cooldownSeconds: 30,
-            expiresInSeconds: 300,
-            ...(devMode ? { devMode: true, devOtp: otp } : {}),
-          })
+          const sent = await sendCode(phone, { name: 'number', minutes: 5 }, (otp) => sendWhatsAppLoginOtp(env, phone, otp))
+          if (sent.status) return sendJson(res, sent.body, sent.status)
+          return sendJson(res, { ok: true, phone, isExistingUser: Boolean(accountFor(db, phone)), ...sent.body })
         }
 
         if (action === 'verify-whatsapp-otp') {
@@ -643,37 +676,32 @@ function createHandler(env) {
           if (!isMobile(phone) || otp.length !== 6) {
             return sendJson(res, { error: 'Enter a valid 10-digit mobile number and 6-digit OTP.' }, 400)
           }
-          const rec = devOtpStore.get(phone)
-          if (!rec || Date.now() > rec.expiresAt) {
-            devOtpStore.delete(phone)
-            return sendJson(res, { error: 'OTP expired or not found. Please request a new OTP.' }, 400)
-          }
-          if (rec.attempts >= 5) {
-            devOtpStore.delete(phone)
-            return sendJson(res, { error: 'Too many incorrect attempts. Please request a new OTP.' }, 429)
-          }
-          if (!(await checkPassword(otp, rec.otpHash))) {
-            rec.attempts++
-            return sendJson(res, { error: 'Incorrect OTP. Please check WhatsApp and try again.' }, 401)
-          }
+          const problem = await codeProblem(phone, otp, 'WhatsApp')
+          if (problem) return sendJson(res, problem.body, problem.status)
 
-          devOtpStore.delete(phone)
-          // The code proves who holds this number. Accounts that only typed it in are never opened with it.
-          let user = db.users.find((u) => u.phoneVerifiedAt && phone10(u.phone) === phone)
           const me = getSessionUser(req, db)
           if (me) {
-            if (user && user.id !== me.id) {
-              return sendJson(res, { error: 'This number already has its own account. Sign out, then sign in with WhatsApp to open it.' }, 409)
+            const other = db.users.find((u) => u.phoneVerifiedAt && phone10(u.phone) === phone && u.id !== me.id)
+            if (other) {
+              if (!isEmptyPhoneAccount(db, other)) {
+                return sendJson(res, { error: 'This number already has its own account. Sign out, then sign in with WhatsApp to open it.' }, 409)
+              }
+              other.phone = ''
+              delete other.phoneVerifiedAt
             }
             me.phone = phone
             me.phoneVerifiedAt = new Date().toISOString()
             saveDb(db)
             return sendJson(res, { user: publicUser(me) })
           }
-          if (!user) {
+          let user = accountFor(db, phone)
+          if (user?.role === 'admin' && !user.phoneVerifiedAt) {
+            return sendJson(res, { error: "This number is on the shop owner's account. Please sign in with email and password, then confirm this number there once." }, 403)
+          }
+          // Registered with email: it opens, but its number stays unproven. So whoever typed in a stranger's number never gets that person's guest orders.
+          if (!user || (isPhoneAccountEmail(user.email) && !(user.phoneVerifiedAt && phone10(user.phone) === phone))) {
             const email = phoneAccountEmail(phone)
             const passwordHash = await hashPassword(crypto.randomBytes(24).toString('hex'))
-            user = db.users.find((u) => u.email === email)
             if (user) {
               // Made at checkout but never proven: from now on only the holder of the number gets in.
               user.passwordHash = passwordHash
@@ -763,7 +791,7 @@ function createHandler(env) {
           if (pin && !isValidPincode(pin)) return sendJson(res, { error: 'Enter a valid 6-digit PIN code.' }, 400)
 
           const phone = phone10(body.phone)
-          if (user.phoneVerifiedAt && phone !== phone10(user.phone)) {
+          if (phone !== phone10(user.phone) && (user.phoneVerifiedAt || phone)) {
             return sendJson(res, { error: 'To change your number, please confirm the new one with a WhatsApp code.' }, 400)
           }
           user.fullName = fullName

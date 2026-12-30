@@ -120,7 +120,7 @@ export const closeDatabase = () => pool?.end()
 async function upgradeTables() {
   const connection = await open()
   try {
-    const upToDate = () => connection.query('SELECT u.phone_verified_at, o.tracked_at, r.fee_json, f.mime FROM users u, orders o, courier_rates r, uploads f LIMIT 0')
+    const upToDate = () => connection.query('SELECT u.phone_verified_at, o.tracked_at, r.fee_json, f.mime, c.otp_hash FROM users u, orders o, courier_rates r, uploads f, email_otps c LIMIT 0')
     try {
       await upToDate()
       return
@@ -153,6 +153,17 @@ async function upgradeTables() {
            rate_key CHAR(64) PRIMARY KEY,
            fee_json TEXT NOT NULL,
            fetched_at DATETIME NOT NULL
+         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+      )
+      await connection.query(
+        `CREATE TABLE IF NOT EXISTS email_otps (
+           id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+           email VARCHAR(190) NOT NULL,
+           otp_hash VARCHAR(255) NOT NULL,
+           attempts TINYINT UNSIGNED NOT NULL DEFAULT 0,
+           expires_at DATETIME NOT NULL,
+           created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+           INDEX idx_otp_email_created (email, created_at)
          ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
       )
       await connection.query(

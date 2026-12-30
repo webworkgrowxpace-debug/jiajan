@@ -4,13 +4,13 @@
 import { cut, isMobile } from './common.js'
 
 const ownerNumber = (env) => (env.OWNER_WHATSAPP_NUMBER || '917558888422').replace(/\D/g, '')
-const canSend = (env) => Boolean(env.WHATSAPP_ACCESS_TOKEN && env.WHATSAPP_PHONE_NUMBER_ID)
+export const canSendWhatsApp = (env) => Boolean(env.WHATSAPP_ACCESS_TOKEN && env.WHATSAPP_PHONE_NUMBER_ID)
 const UNCONFIGURED = { ok: false, unconfigured: true, error: 'Add WHATSAPP_ACCESS_TOKEN, WHATSAPP_PHONE_NUMBER_ID and OWNER_WHATSAPP_NUMBER to the server settings.' }
 
-export const isWhatsAppConfigured = (env) => canSend(env) && Boolean(env.OWNER_WHATSAPP_NUMBER)
+export const isWhatsAppConfigured = (env) => canSendWhatsApp(env) && Boolean(env.OWNER_WHATSAPP_NUMBER)
 
 async function send(env, to, message) {
-  if (!canSend(env)) return UNCONFIGURED
+  if (!canSendWhatsApp(env)) return UNCONFIGURED
   try {
     const res = await fetch(`https://graph.facebook.com/v21.0/${encodeURIComponent(env.WHATSAPP_PHONE_NUMBER_ID)}/messages`, {
       method: 'POST',
@@ -92,7 +92,7 @@ export async function sendOwnerText(env, body) {
 export function sendWhatsAppLoginOtp(env, phone, otp) {
   return send(env, `91${phone}`, env.WHATSAPP_OTP_TEMPLATE
     ? template(env.WHATSAPP_OTP_TEMPLATE, [otp], { sub_type: 'url', parameters: [{ type: 'text', text: otp }] })
-    : plain(`Your JiaJan login OTP is *${otp}*. Valid for 5 minutes. Do not share this code with anyone.`, false))
+    : plain(`Your JiaJan OTP is *${otp}*. Valid for 5 minutes. Do not share this code with anyone.`, false))
 }
 
 const customerNumber = (order) => {
@@ -124,7 +124,7 @@ export function deliveredReviewWaUrl(order, orderUrl, reviewLinks = []) {
 /** Tells the customer about their order: 'confirmed', 'ready_to_pickup', 'shipped' or 'delivered'. */
 export async function sendCustomerOrderWhatsApp(env, order, orderUrl, event = 'confirmed', reviewLinks = []) {
   const waUrl = event === 'delivered' ? deliveredReviewWaUrl(order, orderUrl, reviewLinks) : null
-  if (!canSend(env)) return { ...UNCONFIGURED, waUrl }
+  if (!canSendWhatsApp(env)) return { ...UNCONFIGURED, waUrl }
   const to = customerNumber(order)
   if (!to) return { ok: false, skipped: true }
   const name = order.customerName || 'Customer'

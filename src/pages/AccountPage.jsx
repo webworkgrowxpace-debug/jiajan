@@ -7,6 +7,84 @@ import { Link, navigate, nextPage } from '../lib/router'
 
 const BLANK_ADDRESS = { id: null, label: 'Home', fullName: '', phone: '', address: '', town: '', state: 'Kerala', pin: '', isDefault: true }
 
+/** Seconds until a new code can be asked for. */
+function useCooldown(start = 0) {
+  const [left, setLeft] = useState(start)
+  useEffect(() => {
+    if (left <= 0) return undefined
+    const t = window.setInterval(() => setLeft((c) => (c > 1 ? c - 1 : 0)), 1000)
+    return () => window.clearInterval(t)
+  }, [left])
+  return [left, setLeft]
+}
+
+/** Second step of "Create account": the code that was sent to the email or to the WhatsApp number. */
+function SignupCodeForm({ form, sent, onSent, onBack }) {
+  const { signup, otpWays } = useAuth()
+  const [code, setCode] = useState('')
+  const [left, setLeft] = useCooldown(sent.cooldownSeconds)
+  const [error, setError] = useState(null)
+  const [busy, setBusy] = useState(false)
+  const byPhone = sent.by === 'phone'
+
+  const run = async (work) => {
+    setError(null)
+    setBusy(true)
+    try {
+      await work()
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setBusy(false)
+    }
+  }
+  const submit = (e) => {
+    e.preventDefault()
+    run(() => signup({ ...form, verifyBy: sent.by, code }))
+  }
+  const resend = () => run(async () => {
+    const again = await signup({ ...form, verifyBy: sent.by })
+    setCode('')
+    setLeft(again.cooldownSeconds || 0)
+    onSent(again)
+  })
+
+  return (
+    <form className="account-form" onSubmit={submit}>
+      <div className="otp-banner">
+        <span role="status">OTP sent {byPhone ? 'on WhatsApp ' : ''}to <strong>{byPhone ? `+91 ${sent.to}` : sent.to}</strong></span>
+        <button type="button" className="bag-signin-link" onClick={onBack}>Change details</button>
+      </div>
+      {sent.devOtp && <p className="form-ok" role="status">Test code on this computer: <strong>{sent.devOtp}</strong></p>}
+      <label className="field">
+        <span>{byPhone ? '6-digit WhatsApp OTP' : '6-digit OTP from the email'}</span>
+        <input
+          className="otp-input"
+          inputMode="numeric"
+          autoComplete="one-time-code"
+          maxLength={6}
+          pattern="[0-9]{6}"
+          title="6 digits"
+          placeholder="••••••"
+          required
+          autoFocus
+          value={code}
+          onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+        />
+      </label>
+      <p className="meta">
+        {byPhone ? 'Not there? ' : 'Not there? Look in the spam folder too. '}
+        {otpWays.email && otpWays.phone && `You can also press “Change details” and choose ${byPhone ? 'Email' : 'WhatsApp'}.`}
+      </p>
+      {error && <p className="form-error" role="alert">{error}</p>}
+      <div className="actions">
+        <button type="submit" className="btn btn-primary" disabled={busy}>{busy ? 'Please wait…' : 'Verify & create account'}</button>
+        <button type="button" className="btn btn-line" disabled={busy || left > 0} onClick={resend}>{left > 0 ? `Resend OTP in ${left}s` : 'Resend OTP'}</button>
+      </div>
+    </form>
+  )
+}
+
 /** Proves the mobile number with a WhatsApp code. Guest orders made with that number then show up here. */
 function VerifyNumber({ user, onDone }) {
   const { sendWhatsAppOtp, verifyWhatsAppOtp } = useAuth()
@@ -72,7 +150,7 @@ function VerifyNumber({ user, onDone }) {
 }
 
 export function AccountPage({ search = '' }) {
-  const { user, isAdmin, loading, signup, login, sendWhatsAppOtp, verifyWhatsAppOtp, logout, saveAddress, deleteAddress, setDefaultAddress } = useAuth()
+  const { user, isAdmin, loading, otpWays, signup, login, sendWhatsAppOtp, verifyWhatsAppOtp, logout, saveAddress, deleteAddress, setDefaultAddress } = useAuth()
   const [mode, setMode] = useState('whatsapp')
   const [form, setForm] = useState({ email: '', password: '', fullName: '', phone: '', address: '', town: '', pin: '' })
   const [otpPhone, setOtpPhone] = useState('')
@@ -80,7 +158,9 @@ export function AccountPage({ search = '' }) {
   const [otpName, setOtpName] = useState('')
   const [otpStep, setOtpStep] = useState('phone') // 'phone' | 'code'
   const [otpMeta, setOtpMeta] = useState(null)
-  const [cooldown, setCooldown] = useState(0)
+  const [cooldown, setCooldown] = useCooldown()
+  const [signupSent, setSignupSent] = useState(null) // set while a new account waits for its code
+  const [verifyBy, setVerifyBy] = useState('email') // where the new customer wants the code: 'email' | 'phone'
   const [addressForm, setAddressForm] = useState(BLANK_ADDRESS)
   const [showAddrForm, setShowAddrForm] = useState(false)
   const [orders, setOrders] = useState([])
@@ -89,12 +169,6 @@ export function AccountPage({ search = '' }) {
   const [status, setStatus] = useState(null)
   const [error, setError] = useState(null)
   const [busy, setBusy] = useState(false)
-
-  useEffect(() => {
-    if (cooldown <= 0) return undefined
-    const t = window.setInterval(() => setCooldown((c) => (c > 1 ? c - 1 : 0)), 1000)
-    return () => window.clearInterval(t)
-  }, [cooldown])
 
   const loadOrders = async () => {
     setOrdersLoading(true)
@@ -141,6 +215,7 @@ export function AccountPage({ search = '' }) {
     setOtpName('')
     setOtpMeta(null)
     setCooldown(0)
+    setSignupSent(null)
     setStatus(null)
     setError(null)
     setForm({ email: '', password: '', fullName: '', phone: '', address: '', town: '', pin: '' })
@@ -151,6 +226,8 @@ export function AccountPage({ search = '' }) {
   }
 
   if (!user) {
+    const codeBy = otpWays.phone && (verifyBy === 'phone' || !otpWays.email) ? 'phone' : 'email'
+
     const requestOtp = async (e) => {
       e?.preventDefault()
       setError(null)
@@ -202,7 +279,8 @@ export function AccountPage({ search = '' }) {
           if (form.pin && !isValidPincode(form.pin)) {
             throw new Error('Enter a valid 6-digit PIN code.')
           }
-          await signup(form)
+          const res = await signup({ ...form, verifyBy: codeBy })
+          if (res.needsCode) setSignupSent(res)
         }
       } catch (err) {
         setError(err.message)
@@ -314,6 +392,11 @@ export function AccountPage({ search = '' }) {
                 </form>
               )}
             </>
+          ) : mode === 'signup' && signupSent ? (
+            <>
+              <h1>{signupSent.by === 'phone' ? 'Check your WhatsApp' : 'Check your email'}</h1>
+              <SignupCodeForm form={form} sent={signupSent} onSent={setSignupSent} onBack={() => setSignupSent(null)} />
+            </>
           ) : (
             <>
               <h1>{mode === 'login' ? 'Sign in with Email' : 'Create your account'}</h1>
@@ -341,9 +424,18 @@ export function AccountPage({ search = '' }) {
 
                 {mode === 'signup' && (
                   <>
+                    {otpWays.email && otpWays.phone && (
+                      <div className="field" role="group" aria-labelledby="otp-choice">
+                        <span id="otp-choice">Get your OTP on</span>
+                        <div className="chips">
+                          <button type="button" className="chip" aria-pressed={codeBy === 'email'} onClick={() => setVerifyBy('email')}>Email</button>
+                          <button type="button" className="chip" aria-pressed={codeBy === 'phone'} onClick={() => setVerifyBy('phone')}>WhatsApp</button>
+                        </div>
+                      </div>
+                    )}
                     <label className="field">
-                      <span>WhatsApp phone (optional)</span>
-                      <input value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} autoComplete="tel" />
+                      <span>{codeBy === 'phone' ? 'WhatsApp number' : 'WhatsApp phone (optional)'}</span>
+                      <input type="tel" required={codeBy === 'phone'} value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} autoComplete="tel" />
                     </label>
                     <div className="form-row-2">
                       <label className="field">
