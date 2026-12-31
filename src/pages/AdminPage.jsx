@@ -671,7 +671,7 @@ export function AdminPage() {
           {data.integrations && (
             <div className="account-card">
               <h2>Integrations &amp; Webhook Status</h2>
-              <p className="meta">Credentials stay strictly in your server <code>.env</code> (or Hostinger <code>../jiajan-config.env</code>).</p>
+              <p className="meta">Credentials stay strictly in your server <code>.env</code> (or Hostinger environment variables).</p>
               <div className="integration-list">
                 <div className="integration-item">
                   <strong>Razorpay Checkout</strong>
@@ -691,6 +691,12 @@ export function AdminPage() {
                     {data.integrations.whatsapp ? 'Configured' : 'Not set'}
                   </span>
                 </div>
+                {data.integrations.whatsappUsage && (
+                  <div className="integration-item">
+                    <strong>WhatsApp messages this month</strong>
+                    <span className="status-pill">{data.integrations.whatsappUsage.sent} of {data.integrations.whatsappUsage.limit}</span>
+                  </div>
+                )}
                 <div className="integration-item">
                   <strong>Customer Email (SMTP)</strong>
                   <span className={`status-pill ${data.integrations.email ? 'status-confirmed' : ''}`}>

@@ -6,6 +6,7 @@ import {
 import { query, row, transaction, value } from '../db.js'
 import { Reply, stop } from '../http.js'
 import { isEmailConfigured, sendSignupCode } from '../mailer.js'
+import { RESEND_SECONDS, passwordTries, takeCodePlace } from '../limits.js'
 import { currentUser, requireUser, signIn, signOut } from '../session.js'
 import { settings } from '../settings.js'
 import { canSendWhatsApp, sendWhatsAppLoginOtp } from '../whatsapp.js'
@@ -71,22 +72,18 @@ async function syncDefaultAddress(userId, run) {
   await run('UPDATE users SET address = ?, town = ?, pin = ? WHERE id = ?', [first?.address ?? '', first?.town ?? '', first?.pin ?? '', userId])
 }
 
-const RESEND_SECONDS = 30
 const WHATSAPP = { table: 'whatsapp_otps', column: 'phone', name: 'number', minutes: 5, where: 'WhatsApp' }
 const EMAIL = { table: 'email_otps', column: 'email', name: 'email', minutes: 10, where: 'your email' }
 
 /** Sends a new 6-digit code to a number or an email, and keeps it only when it was sent. */
-async function sendCode({ table, column, name, minutes }, to, send) {
+async function sendCode(req, { table, column, name, minutes }, to, send) {
   await query(`DELETE FROM ${table} WHERE created_at < NOW() - INTERVAL 1 DAY`)
-  const age = await value(`SELECT TIMESTAMPDIFF(SECOND, MAX(created_at), NOW()) FROM ${table} WHERE ${column} = ?`, [to])
-  if (age !== null && age < RESEND_SECONDS) stop(429, `Please wait ${RESEND_SECONDS - age}s before requesting another OTP.`, { retryAfter: RESEND_SECONDS - age })
-  if (await value(`SELECT COUNT(*) FROM ${table} WHERE ${column} = ? AND created_at > NOW() - INTERVAL 1 HOUR`, [to]) >= 5) {
-    stop(429, `Too many OTP requests for this ${name}. Please try again in an hour.`)
-  }
+  const giveBack = await takeCodePlace(req, to, name)
   const otp = String(crypto.randomInt(1_000_000)).padStart(6, '0')
   const hash = await hashPassword(otp)
   const sent = await send(otp)
-  if (sent.ok) await query(`INSERT INTO ${table} (${column}, otp_hash, expires_at) VALUES (?, ?, NOW() + INTERVAL ${minutes} MINUTE)`, [to, hash])
+  if (!sent.ok) await giveBack()
+  else await query(`INSERT INTO ${table} (${column}, otp_hash, expires_at) VALUES (?, ?, NOW() + INTERVAL ${minutes} MINUTE)`, [to, hash])
   return sent
 }
 
@@ -122,6 +119,19 @@ async function accountFor(phone) {
   return registered && registered.id < proven.id && await isEmptyPhoneAccount(proven) ? registered : proven
 }
 
+/** The first sign-in with ADMIN_EMAIL and ADMIN_PASSWORD makes the owner's account. After that its own password counts. */
+async function firstOwner(email, pass) {
+  const secret = settings.ADMIN_PASSWORD || ''
+  // The example passwords are public, so they never open the owner's account.
+  if (!isAdminEmail(settings, email) || secret.length < 6 || /^(admin123$|change_me|choose-a-long)/i.test(secret) || !sameSecret(secret, pass)) return null
+  try {
+    await query("INSERT INTO users (email, password_hash, role, full_name) VALUES (?, ?, 'admin', 'JiaJan Admin')", [email, await hashPassword(secret)])
+  } catch (err) {
+    if (err.code !== 'ER_DUP_ENTRY') throw err // the button was tapped twice
+  }
+  return row('SELECT * FROM users WHERE email = ?', [email])
+}
+
 const ACTIONS = {
   async logout(req, res) {
     await signOut(req, res)
@@ -144,6 +154,7 @@ const ACTIONS = {
     if (town.length > 120 || address.length > 500) stop(400, 'One of the details is too long. Please shorten it.')
     if (pin && !isValidPincode(pin)) stop(400, 'PIN code must be 6 digits.')
 
+    if (isAdminEmail(settings, email)) stop(403, 'This email is kept for the shop owner. Please sign in instead.')
     const taken = 'An account with this email already exists.'
     if (await value('SELECT 1 FROM users WHERE email = ?', [email])) stop(409, taken)
 
@@ -161,27 +172,24 @@ const ACTIONS = {
         : 'This mobile number already has an account. Please sign in, or leave the number empty.')
     }
 
-    // Signing up with ADMIN_EMAIL makes the owner's account, and only the holder of ADMIN_PASSWORD can do that.
-    const role = isAdminEmail(settings, email) ? 'admin' : 'customer'
-    if (role === 'admin' && !(settings.ADMIN_PASSWORD && sameSecret(settings.ADMIN_PASSWORD, pass))) {
-      if (!settings.ADMIN_PASSWORD) console.error('JiaJan: set ADMIN_PASSWORD to make the owner\'s account.')
-      stop(403, 'This email is kept for the shop owner.')
-    }
-
+    let phoneProven = by === 'phone'
     if (by) {
       const [way, to] = by === 'phone' ? [WHATSAPP, phone] : [EMAIL, email]
       const code = text(body.code).replace(/\D/g, '')
       if (!code) {
-        const sent = await sendCode(way, to, (otp) => (by === 'phone' ? sendWhatsAppLoginOtp(settings, phone, otp) : sendSignupCode(settings, email, otp, EMAIL.minutes)))
+        const sent = await sendCode(req, way, to, (otp) => (by === 'phone' ? sendWhatsAppLoginOtp(settings, phone, otp) : sendSignupCode(settings, email, otp, EMAIL.minutes)))
         if (!sent.ok) {
           console.error('JiaJan sign-up code:', sent.error)
-          stop(502, `We could not send the OTP to this ${by === 'phone' ? 'WhatsApp number' : 'email'}. Please check it and try again.`)
+          if (by === 'email') stop(502, `We could not send the OTP to this email. Please check it${can.phone ? ', or choose WhatsApp' : ' and try again'}.`)
+          if (can.email) stop(502, 'We could not send the OTP to this WhatsApp number. Please check it, or choose email.')
         }
-        return new Reply(202, { needsCode: true, by, to, cooldownSeconds: RESEND_SECONDS, expiresInSeconds: way.minutes * 60 })
+        if (sent.ok) return new Reply(202, { needsCode: true, by, to, cooldownSeconds: RESEND_SECONDS, expiresInSeconds: way.minutes * 60 })
+        // WhatsApp is down and there is no mailbox: nobody is turned away, but the number stays unproven.
+        phoneProven = false
+      } else {
+        await checkCode(way, to, code)
       }
-      await checkCode(way, to, code)
     }
-    const phoneProven = by === 'phone'
 
     const hash = await hashPassword(pass)
     // Until now this person used only the number: that account goes on with the email and password, so its orders and addresses stay.
@@ -191,14 +199,14 @@ const ACTIONS = {
       if (mine) {
         const home = mine.town ? [mine.address, mine.town, mine.pin] : [address, town, pin]
         await query(
-          'UPDATE users SET email = ?, password_hash = ?, role = ?, full_name = ?, phone = ?, phone_verified_at = NOW(), address = ?, town = ?, pin = ? WHERE id = ?',
-          [email, hash, role, fullName, phone, ...home, id],
+          'UPDATE users SET email = ?, password_hash = ?, full_name = ?, phone = ?, phone_verified_at = NOW(), address = ?, town = ?, pin = ? WHERE id = ?',
+          [email, hash, fullName, phone, ...home, id],
         )
         await query('DELETE FROM user_sessions WHERE user_id = ?', [id])
       } else {
         ({ insertId: id } = await query(
-          `INSERT INTO users (email, password_hash, role, full_name, phone, phone_verified_at, address, town, pin) VALUES (?, ?, ?, ?, ?, ${phoneProven ? 'NOW()' : 'NULL'}, ?, ?, ?)`,
-          [email, hash, role, fullName, phone, address, town, pin],
+          `INSERT INTO users (email, password_hash, role, full_name, phone, phone_verified_at, address, town, pin) VALUES (?, ?, 'customer', ?, ?, ${phoneProven ? 'NOW()' : 'NULL'}, ?, ?, ?)`,
+          [email, hash, fullName, phone, address, town, pin],
         ))
       }
     } catch (err) {
@@ -211,8 +219,12 @@ const ACTIONS = {
   },
 
   async login(req, res) {
-    const user = await row('SELECT * FROM users WHERE email = ?', [text(req.body.email).toLowerCase()])
-    if (!user || !(await checkPassword(password(req.body), user.password_hash))) stop(401, 'Incorrect email or password.')
+    const email = text(req.body.email).toLowerCase()
+    const pass = password(req.body)
+    const tries = await passwordTries(req, email)
+    let user = await row('SELECT * FROM users WHERE email = ?', [email])
+    if (user ? !(await checkPassword(pass, user.password_hash)) : !(user = await firstOwner(email, pass))) stop(401, 'Incorrect email or password.')
+    await tries.right()
     await signIn(req, res, user.id)
     return { user: await publicUser(user) }
   },
@@ -220,8 +232,9 @@ const ACTIONS = {
   async 'send-whatsapp-otp'(req) {
     const phone = phone10(req.body.phone)
     if (!isMobile(phone)) stop(400, 'Please enter a valid 10-digit WhatsApp mobile number.')
-    const sent = await sendCode(WHATSAPP, phone, (otp) => sendWhatsAppLoginOtp(settings, phone, otp))
+    const sent = await sendCode(req, WHATSAPP, phone, (otp) => sendWhatsAppLoginOtp(settings, phone, otp))
     if (sent.unconfigured) stop(503, 'WhatsApp OTP is not configured yet. Please sign in with Email & Password.', { unconfigured: true })
+    if (sent.limitReached) stop(503, 'WhatsApp OTP is not available right now. Please sign in with email.')
     if (!sent.ok) stop(502, sent.error || 'Could not send OTP on WhatsApp right now.', { unconfigured: false })
 
     return {

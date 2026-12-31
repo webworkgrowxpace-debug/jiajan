@@ -107,6 +107,20 @@ CREATE TABLE IF NOT EXISTS whatsapp_otps (
   INDEX idx_otp_phone_created (phone, created_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- Wrong passwords and requested codes, to stop guessing. The keys are scrambled.
+CREATE TABLE IF NOT EXISTS login_attempts (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  attempt_key CHAR(64) NOT NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_attempts_key_created (attempt_key, created_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- WhatsApp messages sent per month, for WHATSAPP_MONTHLY_LIMIT.
+CREATE TABLE IF NOT EXISTS whatsapp_usage (
+  month CHAR(7) PRIMARY KEY,
+  sent INT UNSIGNED NOT NULL DEFAULT 0
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE IF NOT EXISTS email_otps (
   id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   email VARCHAR(190) NOT NULL,

@@ -34,18 +34,18 @@ const devOtpStore = new Map()
 async function sendCode(to, { name, minutes }, send) {
   const now = Date.now()
   const before = devOtpStore.get(to)
-  if (before && now - before.sentAt < 30_000) {
-    const wait = Math.ceil((30_000 - (now - before.sentAt)) / 1000)
+  if (before && now - before.sentAt < 60_000) {
+    const wait = Math.ceil((60_000 - (now - before.sentAt)) / 1000)
     return { status: 429, body: { error: `Please wait ${wait}s before requesting another OTP.`, retryAfter: wait } }
   }
   const recentSends = (before?.recentSends || []).filter((t) => now - t < 3600_000)
-  if (recentSends.length >= 5) return { status: 429, body: { error: `Too many OTP requests for this ${name}. Please try again in an hour.` } }
+  if (recentSends.length >= 3) return { status: 429, body: { error: `Too many OTP requests for this ${name}. Please try again in an hour.` } }
 
   const otp = String(crypto.randomInt(1_000_000)).padStart(6, '0')
   const sent = await send(otp)
   if (!sent.ok && !sent.unconfigured) return { status: 502, body: { error: sent.error || 'Could not send the OTP.' } }
   devOtpStore.set(to, { otpHash: await hashPassword(otp), attempts: 0, sentAt: now, expiresAt: now + minutes * 60_000, recentSends: [...recentSends, now] })
-  return { body: { cooldownSeconds: 30, expiresInSeconds: minutes * 60, ...(sent.ok ? {} : { devMode: true, devOtp: otp }) } }
+  return { body: { cooldownSeconds: 60, expiresInSeconds: minutes * 60, ...(sent.ok ? {} : { devMode: true, devOtp: otp }) } }
 }
 
 /** What is wrong with the typed code, or null when it is right. It works once. */

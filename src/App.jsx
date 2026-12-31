@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
 import { pageInfo } from './data/pages'
+import { POLICIES } from './data/policies'
 import { AuthProvider } from './lib/auth'
 import { BagProvider, useBag } from './lib/bag'
 import { CatalogProvider, useCatalog } from './lib/catalogStore'
@@ -16,6 +17,7 @@ import { ShopPage } from './pages/ShopPage'
 import { ProductPage } from './pages/ProductPage'
 import { AccountPage } from './pages/AccountPage'
 import { AdminPage } from './pages/AdminPage'
+import { PolicyPage } from './pages/PolicyPage'
 import { OrderPage } from './pages/OrderPage'
 
 function Store() {
@@ -36,6 +38,7 @@ function Store() {
   else if (path === '/shop') page = <ShopPage search={search} />
   else if (path === '/account') page = <AccountPage search={search} />
   else if (path === '/admin') page = <AdminPage />
+  else if (POLICIES.some((p) => p.path === path)) page = <PolicyPage path={path} />
   else if (orderNumber) page = <OrderPage key={orderNumber} orderNumber={orderNumber} search={search} />
   else if (product) page = <ProductPage key={product.slug} product={product} onBag={() => open('bag')} />
   else {

@@ -135,6 +135,15 @@ address { font-style: normal; }
 .footer nav { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .footer-grid > div:last-child { display: grid; justify-items: start; align-content: start; }
 .footer a { display: inline-flex; align-items: center; min-height: 44px; }
+.footer .footer-policies { display: flex; flex-wrap: wrap; gap: 0 28px; margin-top: 32px; padding-top: 16px; border-top: 1px solid rgb(255 255 255 / 0.18); }
+
+/* Policy pages */
+.policy { max-width: 46rem; padding-block: clamp(40px, 6vw, 80px); }
+.policy h1 { font-size: clamp(2.25rem, 1.6rem + 2.6vw, 3.75rem); }
+.policy h2 { margin-top: 36px; font-size: clamp(1.5rem, 1.3rem + 0.8vw, 2rem); }
+.policy p, .policy ul, .policy address { margin-top: 12px; }
+.policy ul { display: grid; gap: 8px; padding-left: 1.2em; list-style: disc; }
+.policy address span { display: block; }
 body:has(.bag-bar) .footer { padding-bottom: 120px; }
 
 /* Shop page */

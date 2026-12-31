@@ -1,4 +1,5 @@
 import { HOUSE, PRODUCTS, bySlug, hasPhoto } from './catalog.js'
+import { POLICIES } from './policies.js'
 import { fullName, lowest, rupees } from '../lib/order.js'
 
 const ORDER = 'Order online with Razorpay UPI & cards or Cash on Delivery. Shipped across India from Perumbavoor.'
@@ -27,6 +28,14 @@ export function pageInfo(path) {
     return {
       title: `Shop all ${PRODUCTS.length} products · ${HOUSE.brand}`,
       description: `Lip and cheek tints, handmade soaps, herbal shampoos, shower gels, solid perfumes and home care from ${HOUSE.brand} in Perumbavoor, Kerala. ${ORDER}`,
+      image: '/media/scenes/jiajan-share.jpg',
+    }
+  }
+  const policy = POLICIES.find((p) => p.path === path)
+  if (policy) {
+    return {
+      title: `${policy.name} · ${HOUSE.brand}`,
+      description: `${policy.name} for orders from ${HOUSE.brand}, handmade herbal care from Perumbavoor, Kerala.`,
       image: '/media/scenes/jiajan-share.jpg',
     }
   }
@@ -62,4 +71,4 @@ export function pageInfo(path) {
   return { title: `Page not found · ${HOUSE.brand}`, description: '', image: '/media/scenes/jiajan-share.jpg' }
 }
 
-export const PATHS = ['/', '/shop', ...PRODUCTS.map((p) => `/product/${p.slug}`)]
+export const PATHS = ['/', '/shop', ...PRODUCTS.map((p) => `/product/${p.slug}`), ...POLICIES.map((p) => p.path)]

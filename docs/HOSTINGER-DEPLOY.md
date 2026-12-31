@@ -73,7 +73,7 @@ WHATSAPP_ORDER_TEMPLATE=jiajan_new_order_pickup
 
 # Admin
 ADMIN_EMAIL=your-admin-email@example.com
-# Only somebody who signs up with this exact password can become admin
+# The first sign-in with this email and password makes the owner's account
 ADMIN_PASSWORD=choose-a-long-password
 
 # Order emails, and the code that new customers get when they create an account with email (Hostinger free mailbox -> smtp.hostinger.com:465)
@@ -126,7 +126,7 @@ Photos that you upload in Admin are kept in the database, so an update never del
 ---
 
 ## 6. Create Your Admin Account
-1. Visit `https://yourdomain.com/account` and sign up using the exact email in `ADMIN_EMAIL` and the exact password in `ADMIN_PASSWORD` (auto-promoted to `admin`). Do this before you share the shop link.
+1. Visit `https://yourdomain.com/account` and sign in with the exact email in `ADMIN_EMAIL` and the exact password in `ADMIN_PASSWORD`. The first sign-in makes the owner's account. Changing `ADMIN_PASSWORD` later does not change the password of an account that already exists.
 2. Open `https://yourdomain.com/admin` to edit product prices, gross weights (g), box dimensions (cm), view live integration statuses, and also trigger **Ready to Pick Up** directly from the Orders tab.
 
 ---

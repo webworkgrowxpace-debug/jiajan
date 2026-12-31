@@ -7,7 +7,10 @@ import { fileURLToPath } from 'node:url'
 import express from 'express'
 import { cut, escapeHtml as e } from './common.js'
 import { allProducts } from './catalog.js'
+import { POLICIES } from '../src/data/policies.js'
 import { siteUrl } from './site.js'
+
+const OWN_FILE = ['/shop', ...POLICIES.map((p) => p.path)]
 
 export const DIST = fileURLToPath(new URL('../dist/', import.meta.url))
 
@@ -86,7 +89,7 @@ async function notFound(res) {
   return html ? send(res, html, 404) : res.status(404).type('text/plain').send('Not found')
 }
 
-/** Every page of the website: /, /shop, /product/..., /account, /admin and /order/... */
+/** Every page of the website: /, /shop, /product/..., /account, /admin, /order/... and the policy pages */
 export async function page(req, res) {
   const path = req.path.replace(/\/+$/, '') || '/'
   const [, slug] = /^\/product\/([a-z0-9-]+)$/.exec(path) || []
@@ -101,8 +104,8 @@ export async function page(req, res) {
     const html = (await built(path)) || (await built('/'))
     // Without the database the page still opens, with the tags from the last build.
     if (html) return send(res, product ? withTags(html, productTags(product)) : html)
-  } else if (['/', '/shop'].includes(path) || /^\/(account|admin|order\/[A-Za-z0-9-]+)$/.test(path)) {
-    const html = await built(path === '/shop' ? path : '/')
+  } else if (path === '/' || OWN_FILE.includes(path) || /^\/(account|admin|order\/[A-Za-z0-9-]+)$/.test(path)) {
+    const html = await built(OWN_FILE.includes(path) ? path : '/')
     if (html) return send(res, html)
   }
   return notFound(res)

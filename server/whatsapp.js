@@ -9,8 +9,18 @@ const UNCONFIGURED = { ok: false, unconfigured: true, error: 'Add WHATSAPP_ACCES
 
 export const isWhatsAppConfigured = (env) => canSendWhatsApp(env) && Boolean(env.OWNER_WHATSAPP_NUMBER)
 
+// The live server counts messages in the database. On a PC nothing is counted.
+let counter = { take: async () => true, giveBack: async () => {} }
+export const setMessageCounter = (other) => { counter = other }
+
 async function send(env, to, message) {
   if (!canSendWhatsApp(env)) return UNCONFIGURED
+  // No count, no message: if counting fails nothing is sent, so the limit always holds.
+  try {
+    if (!(await counter.take())) return { ok: false, limitReached: true, error: 'The WhatsApp messages of this month are used up. It starts again on the 1st.' }
+  } catch (err) {
+    return { ok: false, error: `Could not check the monthly WhatsApp limit: ${err.message}` }
+  }
   try {
     const res = await fetch(`https://graph.facebook.com/v21.0/${encodeURIComponent(env.WHATSAPP_PHONE_NUMBER_ID)}/messages`, {
       method: 'POST',
@@ -19,7 +29,10 @@ async function send(env, to, message) {
       signal: AbortSignal.timeout(10_000),
     })
     const data = (await res.json().catch(() => null)) || {}
-    if (!res.ok) return { ok: false, status: res.status, error: data.error?.message || `Meta WhatsApp API error (HTTP ${res.status})` }
+    if (!res.ok) {
+      await counter.giveBack()
+      return { ok: false, status: res.status, error: data.error?.message || `Meta WhatsApp API error (HTTP ${res.status})` }
+    }
     return { ok: true, messageId: data.messages?.[0]?.id || null }
   } catch (err) {
     return { ok: false, error: `WhatsApp request failed: ${err.message}` }

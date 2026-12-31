@@ -120,7 +120,7 @@ export const closeDatabase = () => pool?.end()
 async function upgradeTables() {
   const connection = await open()
   try {
-    const upToDate = () => connection.query('SELECT u.phone_verified_at, o.tracked_at, r.fee_json, f.mime, c.otp_hash FROM users u, orders o, courier_rates r, uploads f, email_otps c LIMIT 0')
+    const upToDate = () => connection.query('SELECT u.phone_verified_at, o.tracked_at, r.fee_json, f.mime, c.otp_hash, a.attempt_key, w.sent FROM users u, orders o, courier_rates r, uploads f, email_otps c, login_attempts a, whatsapp_usage w LIMIT 0')
     try {
       await upToDate()
       return
@@ -164,6 +164,20 @@ async function upgradeTables() {
            expires_at DATETIME NOT NULL,
            created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
            INDEX idx_otp_email_created (email, created_at)
+         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+      )
+      await connection.query(
+        `CREATE TABLE IF NOT EXISTS login_attempts (
+           id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+           attempt_key CHAR(64) NOT NULL,
+           created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+           INDEX idx_attempts_key_created (attempt_key, created_at)
+         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+      )
+      await connection.query(
+        `CREATE TABLE IF NOT EXISTS whatsapp_usage (
+           month CHAR(7) PRIMARY KEY,
+           sent INT UNSIGNED NOT NULL DEFAULT 0
          ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
       )
       await connection.query(

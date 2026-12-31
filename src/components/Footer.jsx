@@ -1,4 +1,5 @@
 import { HOUSE, RANGES } from '../data/catalog'
+import { POLICIES } from '../data/policies'
 import { whatsappLink } from '../lib/order'
 import { Link } from '../lib/router'
 
@@ -18,6 +19,9 @@ export function Footer() {
           <a href={`tel:${HOUSE.phoneHref}`}>Call {HOUSE.phoneDisplay}</a>
         </div>
       </div>
+      <nav className="wrap footer-policies" aria-label="Help and policies">
+        {POLICIES.map((p) => <Link key={p.path} to={p.path}>{p.name}</Link>)}
+      </nav>
     </footer>
   )
 }

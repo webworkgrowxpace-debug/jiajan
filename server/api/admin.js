@@ -9,6 +9,7 @@ import {
   STATUSES, alertOwner, askForReview, catchUp, orderById, orderFromRow, orderOut, readyToPickup, reviewWaUrl, setStatus,
 } from '../orders.js'
 import { currentUser } from '../session.js'
+import { whatsAppUsage } from '../limits.js'
 import { settings } from '../settings.js'
 import { IMAGE_TYPES, imageType, uploadName, uploadUrl } from '../uploads.js'
 import { isWhatsAppConfigured } from '../whatsapp.js'
@@ -75,6 +76,7 @@ export async function getAdmin(req) {
       shiprocket: Boolean(settings.SHIPROCKET_EMAIL && settings.SHIPROCKET_PASSWORD),
       whatsapp: isWhatsAppConfigured(settings),
       whatsappTemplate: Boolean(settings.WHATSAPP_ORDER_TEMPLATE),
+      whatsappUsage: await whatsAppUsage(),
       ownerWhatsApp: settings.OWNER_WHATSAPP_NUMBER || '917558888422',
       email: isEmailConfigured(settings),
     },

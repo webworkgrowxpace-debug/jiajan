@@ -242,7 +242,7 @@ export function AccountPage({ search = '' }) {
         setOtpPhone(digits)
         setOtpMeta(res)
         setOtpStep('code')
-        setCooldown(res.cooldownSeconds || 30)
+        setCooldown(res.cooldownSeconds || 60)
       } catch (err) {
         setError(err.message)
       } finally {
