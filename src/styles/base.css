@@ -596,6 +596,10 @@ body:has(.bag-bar) .footer { padding-bottom: 120px; }
 .admin-search { min-height: 46px; padding: 0 14px; border: 1.5px solid #937c75; border-radius: var(--corner); min-width: 210px; }
 .admin-form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }
 .admin-editor-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.admin-delete { display: grid; gap: 10px; margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--line); }
+.admin-delete h4 { margin: 0; font-size: 1rem; }
+.admin-delete .actions { margin-top: 10px; }
+.admin-delete .mini-action { min-height: 44px; color: var(--wine); }
 .field-check { display: inline-flex; align-items: center; gap: 10px; font-weight: 600; font-size: 0.94rem; min-height: 44px; cursor: pointer; }
 .field-check input { width: 18px; height: 18px; accent-color: var(--wine); }
 .admin-table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; background: #fff; }

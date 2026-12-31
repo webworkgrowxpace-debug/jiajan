@@ -140,6 +140,7 @@ function Ranges() {
       <ul className="folds">
         {RANGES.map((range, i) => {
           const list = inRange(range.id)
+          if (!list.length) return null
           return (
             <li key={range.id}>
               <Link to={`/shop?c=${range.id}`} className="satin" style={{ '--c': range.cloth, '--shift': `${(i * 37) % 100}%` }}>
@@ -243,14 +244,14 @@ function Shades() {
         <h2 id="shades-title">Find your shade</h2>
         <div role="group" aria-label="Shade">
           {shades.map((shade) => (
-            <button key={shade.slug} type="button" aria-pressed={shade.slug === slug} style={{ '--shade': shade.color }} onClick={() => setSlug(shade.slug)}>
+            <button key={shade.slug} type="button" aria-pressed={shade.slug === product.slug} style={{ '--shade': shade.color }} onClick={() => setSlug(shade.slug)}>
               <i aria-hidden="true" />
               {shade.name}
             </button>
           ))}
         </div>
       </div>
-      <div className="shades-photo" key={slug}>
+      <div className="shades-photo" key={product.slug}>
         <Shot product={product} view="open" sizes="(min-width: 900px) 42vw, 100vw" />
       </div>
       <div className="shades-buy">
@@ -261,7 +262,7 @@ function Shades() {
         </div>
         <div className="actions">
           <AddControl key={variant.sku} product={product} variant={variant} />
-          <Link className="btn btn-line" to={`/product/${slug}`}>See {product.name}</Link>
+          <Link className="btn btn-line" to={`/product/${product.slug}`}>See {product.name}</Link>
         </div>
       </div>
     </section>
@@ -292,6 +293,7 @@ function Hibiscus() {
 
 function Perfume() {
   const { inRange } = useCatalog()
+  if (!inRange('perfume').length) return null
   return (
     <section className="perfume" aria-labelledby="perfume-title">
       <div className="wrap perfume-head">

@@ -213,7 +213,6 @@ const EVERYTHING = [
     claims: ['Gently cleanses', 'Refreshes', 'Healthy-looking skin'], details: BATH_BAR,
     variants: [
       { sku: 'soap-neem-75', weight: '75 g', price: 160, view: 'front' },
-      { sku: 'soap-neem-65', weight: '65 g', price: null, view: 'front65' },
     ],
   }),
   soap({ slug: 'dhanthapala', name: 'Dhanthapala Herbal Soap', type: 'Herbal Bar', tagline: 'Traditional Kerala herbal care for calm, healthy skin.', color: '#5B2B7E', claims: TAGGED, plants: ['Dhanthapala'], variants: one('soap-dhanthapala', '100 g', 90), details: HANDMADE }),

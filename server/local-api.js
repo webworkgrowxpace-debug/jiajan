@@ -1174,6 +1174,23 @@ function createHandler(env) {
           return sendJson(res, { ok: true })
         }
 
+        if (action === 'delete-product' || action === 'delete-size') {
+          const product = db.products.find((x) => x.slug === body.slug)
+          if (!product) return sendJson(res, { error: 'Product not found.' }, 404)
+          if (action === 'delete-product') db.products = db.products.filter((x) => x !== product)
+          else {
+            const gone = product.variants.find((v) => v.sku === body.sku)
+            if (!gone) return sendJson(res, { error: 'Size not found.' }, 404)
+            if (product.variants.length === 1) return sendJson(res, { error: 'This is the only size. Delete the whole product instead.' }, 400)
+            product.variants = product.variants.filter((v) => v !== gone)
+            if (gone.view && gone.view !== product.media.main && !product.variants.some((v) => v.view === gone.view)) {
+              product.media.views = product.media.views.filter((m) => m.id !== gone.view)
+            }
+          }
+          saveDb(db)
+          return sendJson(res, { ok: true })
+        }
+
         if (action === 'create-product') {
           const p = body.product || {}
           const name = String(p.name || '').trim()

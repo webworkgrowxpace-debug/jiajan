@@ -1,7 +1,7 @@
 // Photos the owner uploads in Admin. They live in the database, because Hostinger replaces the website's folder on every update.
 // data/uploads only holds copies, so that the database is asked once per photo.
 
-import { mkdir, writeFile } from 'node:fs/promises'
+import { mkdir, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { row } from './db.js'
@@ -21,6 +21,9 @@ export function imageType(bytes) {
   if (bytes.toString('latin1', 0, 4) === 'RIFF' && bytes.toString('latin1', 8, 12) === 'WEBP') return 'image/webp'
   return null
 }
+
+/** Removes the copies of photos that were deleted from the database. */
+export const forgetUploads = (names) => Promise.all(names.map((name) => rm(join(COPIES, name), { force: true }).catch(() => {})))
 
 /** The name changes with every upload, so browsers may keep a photo for good. */
 const forever = { maxAge: '1y', immutable: true }

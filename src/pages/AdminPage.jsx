@@ -32,6 +32,7 @@ export function AdminPage() {
   const [ordersBusy, setOrdersBusy] = useState(false)
   const [drafts, setDrafts] = useState({})
   const [editingProduct, setEditingProduct] = useState(null)
+  const [deleting, setDeleting] = useState(null) // what the owner is asked about: { slug, sku?, label }
   const [creating, setCreating] = useState(false)
   const [newProd, setNewProd] = useState({ name: '', range: 'soap', type: 'Herbal Bar', weight: '100 g', price: '', weightGrams: 115, length: 8.5, breadth: 6.5, height: 3.0, tagline: '' })
   const [settingsForm, setSettingsForm] = useState({ pickupPincode: '683550', packagingTareGrams: 60, freeShippingThreshold: 0, courierMode: 'cheapest', codEnabled: false })
@@ -184,6 +185,30 @@ export function AdminPage() {
     } catch (err) {
       setError(err.message)
     } finally {
+      setSaving(false)
+    }
+  }
+
+  const openEditor = (product) => {
+    setDeleting(null)
+    setEditingProduct(product && structuredClone(product))
+  }
+
+  const deleteAsked = async () => {
+    const { slug, sku, label } = deleting
+    setSaving(true)
+    setError(null)
+    try {
+      await adminPost({ action: sku ? 'delete-size' : 'delete-product', slug, sku })
+      await refreshCatalog()
+      await loadAdmin()
+      if (sku) setEditingProduct((p) => p && { ...p, variants: p.variants.filter((v) => v.sku !== sku) })
+      else setEditingProduct(null)
+      flash(`Deleted ${label}.`)
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setDeleting(null)
       setSaving(false)
     }
   }
@@ -424,7 +449,7 @@ export function AdminPage() {
             <form className="account-card admin-editor" onSubmit={saveEditedProduct}>
               <div className="admin-editor-head">
                 <h3>Edit: {editingProduct.name}</h3>
-                <button type="button" className="btn btn-line" onClick={() => setEditingProduct(null)}>Close</button>
+                <button type="button" className="btn btn-line" onClick={() => openEditor(null)}>Close</button>
               </div>
               <div className="admin-form-grid">
                 <label className="field"><span>Name</span><input required value={editingProduct.name} onChange={(e) => setEditingProduct({ ...editingProduct, name: e.target.value })} /></label>
@@ -456,7 +481,29 @@ export function AdminPage() {
               </div>
               <div className="actions">
                 <button type="submit" className="btn btn-primary" disabled={saving}>{saving ? 'Saving…' : 'Save product details'}</button>
-                <button type="button" className="btn btn-line" onClick={() => setEditingProduct(null)}>Cancel</button>
+                <button type="button" className="btn btn-line" onClick={() => openEditor(null)}>Cancel</button>
+              </div>
+              <div className="admin-delete">
+                <h4>Delete</h4>
+                {deleting ? (
+                  <div role="alertdialog" aria-label="Confirm delete">
+                    <p><strong>Delete {deleting.label}?</strong> This cannot be undone. Orders already placed stay as they are.</p>
+                    <div className="actions">
+                      <button type="button" className="btn btn-primary" disabled={saving} onClick={deleteAsked}>{saving ? 'Deleting…' : 'Yes, delete'}</button>
+                      <button type="button" className="btn btn-line" autoFocus disabled={saving} onClick={() => setDeleting(null)}>Keep it</button>
+                    </div>
+                  </div>
+                ) : (
+                  <>
+                    <p className="meta">To only hide a product for a while, untick “Visible in shop” and save.</p>
+                    <div className="actions">
+                      {editingProduct.variants.length > 1 && editingProduct.variants.map((v) => (
+                        <button key={v.sku} type="button" className="mini-action" disabled={saving} onClick={() => setDeleting({ slug: editingProduct.slug, sku: v.sku, label: `the ${v.weight} size of ${editingProduct.name}` })}>Delete {v.weight}</button>
+                      ))}
+                      <button type="button" className="mini-action" disabled={saving} onClick={() => setDeleting({ slug: editingProduct.slug, label: editingProduct.name })}>Delete whole product</button>
+                    </div>
+                  </>
+                )}
               </div>
             </form>
           )}
@@ -495,7 +542,7 @@ export function AdminPage() {
                         <td><input type="checkbox" checked={Boolean(d.inStock)} onChange={(e) => updateDraft(v.sku, 'inStock', e.target.checked)} aria-label={`${p.name} in stock`} /></td>
                         <td>
                           {vIdx === 0 && (
-                            <button type="button" className="mini-action" onClick={() => setEditingProduct(structuredClone(p))}>Edit</button>
+                            <button type="button" className="mini-action" onClick={() => openEditor(p)}>Edit / Delete</button>
                           )}
                         </td>
                       </tr>

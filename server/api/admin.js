@@ -11,7 +11,7 @@ import {
 import { currentUser } from '../session.js'
 import { whatsAppUsage } from '../limits.js'
 import { settings } from '../settings.js'
-import { IMAGE_TYPES, imageType, uploadName, uploadUrl } from '../uploads.js'
+import { IMAGE_TYPES, forgetUploads, imageType, uploadName, uploadUrl } from '../uploads.js'
 import { isWhatsAppConfigured } from '../whatsapp.js'
 
 export async function onlyAdmin(req, res, next) {
@@ -189,6 +189,41 @@ const ACTIONS = {
       throw err
     }
     return new Reply(201, { ok: true, slug })
+  },
+
+  /** Placed orders keep their own copy of the names and prices, so they do not change. */
+  async 'delete-product'({ slug }) {
+    const id = await findProduct(slugOf(slug))
+    const photos = await transaction(async (run) => {
+      const media = await run('SELECT url_960, url_480 FROM product_media WHERE product_id = ?', [id])
+      const names = [...new Set(media.flatMap((m) => [uploadName(m.url_960), uploadName(m.url_480)]).filter(Boolean))]
+      for (const name of names) await run('DELETE FROM uploads WHERE name = ?', [name])
+      await run('DELETE FROM products WHERE id = ?', [id]) // its sizes and photos go with it
+      return names
+    })
+    await forgetUploads(photos)
+    return { ok: true }
+  },
+
+  async 'delete-size'({ slug, sku }) {
+    const id = await findProduct(slugOf(slug))
+    const photos = await transaction(async (run) => {
+      await run('SELECT id FROM products WHERE id = ? FOR UPDATE', [id]) // two sizes deleted together cannot both be the last but one
+      const sizes = await run('SELECT sku, view_id FROM product_variants WHERE product_id = ?', [id])
+      const gone = sizes.find((v) => v.sku === text(sku)) ?? stop(404, 'Size not found.')
+      if (sizes.length === 1) stop(400, 'This is the only size. Delete the whole product instead.')
+      await run('DELETE FROM product_variants WHERE sku = ?', [gone.sku])
+      // A photo that shows only this size goes too, unless it is the main photo.
+      if (!gone.view_id || sizes.some((v) => v !== gone && v.view_id === gone.view_id)) return []
+      const [photo] = await run('SELECT id, url_960 FROM product_media WHERE product_id = ? AND view_id = ? AND is_main = 0', [id, gone.view_id])
+      if (!photo) return []
+      await run('DELETE FROM product_media WHERE id = ?', [photo.id])
+      const name = uploadName(photo.url_960)
+      if (name) await run('DELETE FROM uploads WHERE name = ?', [name])
+      return name ? [name] : []
+    })
+    await forgetUploads(photos)
+    return { ok: true }
   },
 
   async 'upload-image-base64'(body) {
