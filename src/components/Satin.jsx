@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react'
 
 // One sheet of cloth. Its folds come from a picture (cloth-map.webp); the light, the colour and
-// the slow breathing are worked out live. Without WebGL the CSS version underneath stays.
+// the slow breathing are worked out live. Without WebGL or a graphics card the CSS version underneath stays.
 
 const MAP = '/media/satin/cloth-map.webp'
 
@@ -60,8 +60,15 @@ void main() {
 const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
 
 function start(canvas) {
-  const gl = canvas.getContext('webgl', { antialias: false, alpha: false, powerPreference: 'low-power' })
+  // Without a graphics card the processor would have to draw every frame, which makes the whole page slow.
+  const gl = canvas.getContext('webgl', { antialias: false, alpha: false, powerPreference: 'low-power', failIfMajorPerformanceCaveat: true })
   if (!gl) return null
+  // Some browsers hand out a pretend graphics card that is really the processor; its name tells.
+  const card = gl.getExtension('WEBGL_debug_renderer_info')
+  if (card && /swiftshader|llvmpipe|softpipe|software|basic render/i.test(gl.getParameter(card.UNMASKED_RENDERER_WEBGL))) {
+    gl.getExtension('WEBGL_lose_context')?.loseContext()
+    return null
+  }
   const program = gl.createProgram()
   for (const [type, source] of [[gl.VERTEX_SHADER, VERTEX], [gl.FRAGMENT_SHADER, FRAGMENT]]) {
     const shader = gl.createShader(type)
