@@ -19,6 +19,9 @@ async function adminPost(payload) {
   return data
 }
 
+/** The form opens above the list, so bring it on screen. A delete question brings itself there by taking the focus. */
+const showEditor = (form) => { if (form && !form.querySelector('[role=alertdialog]')) form.scrollIntoView({ block: 'start' }) }
+
 export function AdminPage() {
   const { user, isAdmin, loading: authLoading } = useAuth()
   const { refreshCatalog } = useCatalog()
@@ -189,8 +192,10 @@ export function AdminPage() {
     }
   }
 
-  const openEditor = (product) => {
-    setDeleting(null)
+  const askSize = (p, v) => ({ slug: p.slug, sku: v.sku, label: `the ${v.weight} size of ${p.name}` })
+
+  const openEditor = (product, ask = null) => {
+    setDeleting(ask)
     setEditingProduct(product && structuredClone(product))
   }
 
@@ -446,7 +451,7 @@ export function AdminPage() {
           )}
 
           {editingProduct && (
-            <form className="account-card admin-editor" onSubmit={saveEditedProduct}>
+            <form key={editingProduct.slug} ref={showEditor} className="account-card admin-editor" onSubmit={saveEditedProduct}>
               <div className="admin-editor-head">
                 <h3>Edit: {editingProduct.name}</h3>
                 <button type="button" className="btn btn-line" onClick={() => openEditor(null)}>Close</button>
@@ -486,7 +491,7 @@ export function AdminPage() {
               <div className="admin-delete">
                 <h4>Delete</h4>
                 {deleting ? (
-                  <div role="alertdialog" aria-label="Confirm delete">
+                  <div key={deleting.label} role="alertdialog" aria-label="Confirm delete">
                     <p><strong>Delete {deleting.label}?</strong> This cannot be undone. Orders already placed stay as they are.</p>
                     <div className="actions">
                       <button type="button" className="btn btn-primary" disabled={saving} onClick={deleteAsked}>{saving ? 'Deleting…' : 'Yes, delete'}</button>
@@ -498,7 +503,7 @@ export function AdminPage() {
                     <p className="meta">To only hide a product for a while, untick “Visible in shop” and save.</p>
                     <div className="actions">
                       {editingProduct.variants.length > 1 && editingProduct.variants.map((v) => (
-                        <button key={v.sku} type="button" className="mini-action" disabled={saving} onClick={() => setDeleting({ slug: editingProduct.slug, sku: v.sku, label: `the ${v.weight} size of ${editingProduct.name}` })}>Delete {v.weight}</button>
+                        <button key={v.sku} type="button" className="mini-action" disabled={saving} onClick={() => setDeleting(askSize(editingProduct, v))}>Delete {v.weight}</button>
                       ))}
                       <button type="button" className="mini-action" disabled={saving} onClick={() => setDeleting({ slug: editingProduct.slug, label: editingProduct.name })}>Delete whole product</button>
                     </div>
@@ -543,6 +548,9 @@ export function AdminPage() {
                         <td>
                           {vIdx === 0 && (
                             <button type="button" className="mini-action" onClick={() => openEditor(p)}>Edit / Delete</button>
+                          )}
+                          {p.variants.length > 1 && (
+                            <button type="button" className="mini-action size-delete" disabled={saving} onClick={() => openEditor(p, askSize(p, v))}>Delete {v.weight}</button>
                           )}
                         </td>
                       </tr>
