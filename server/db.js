@@ -51,7 +51,7 @@ async function open() {
 }
 
 async function connect() {
-  ready ??= upgradeTables().catch((err) => { ready = null; throw err })
+  ready ??= upgradeTables().then(newPerfumePhotos).catch((err) => { ready = null; throw err })
   await ready
   return open()
 }
@@ -190,6 +190,47 @@ async function upgradeTables() {
       )
     })
     await upToDate()
+  } finally {
+    connection.release()
+  }
+}
+
+/**
+ * Three perfumes were first sold with a picture of their label. This gives them their jar photos, once:
+ * a product that no longer has the label picture (changed in admin, or deleted) is left alone.
+ */
+async function newPerfumePhotos() {
+  const connection = await open()
+  try {
+    for (const slug of ['strawberry-perfume', 'white-oud-perfume', 'midnight-brew-perfume']) {
+      const file = (view, size) => `/media/products/${slug}/jiajan-${slug}-${view}-${size}.webp`
+      const find = async () => (await connection.query(
+        `SELECT m.product_id AS id, m.is_main FROM product_media m JOIN products p ON p.id = m.product_id
+         WHERE p.slug = ? AND m.view_id = 'front' AND m.url_960 = ?`, [slug, file('front', 960)]))[0][0]
+      if (!(await find())) continue
+      await lockOn(connection, 'upgrade', 60, async () => {
+        const old = await find()
+        if (!old) return
+        await connection.beginTransaction()
+        try {
+          const views = [['lid', 'Lid', 0], ['open', 'Open jar', 0], ['stack', 'Jars together', old.is_main]]
+          for (const [i, [view, label, main]] of views.entries()) {
+            await connection.query(
+              'INSERT IGNORE INTO product_media (product_id, view_id, label, url_960, url_480, is_main, sort_order) VALUES (?, ?, ?, ?, ?, ?, ?)',
+              [old.id, view, label, file(view, 960), file(view, 480), main, i + 1],
+            )
+          }
+          await connection.query("DELETE FROM product_media WHERE product_id = ? AND view_id = 'front'", [old.id])
+          await connection.query("UPDATE product_media SET sort_order = 4 WHERE product_id = ? AND view_id = 'label'", [old.id])
+          await connection.commit()
+        } catch (err) {
+          await connection.rollback()
+          throw err
+        }
+      })
+    }
+  } catch (err) {
+    console.error('New perfume photos were not added:', err.message) // the shop still opens with the old ones
   } finally {
     connection.release()
   }

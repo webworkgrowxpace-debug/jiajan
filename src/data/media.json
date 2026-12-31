@@ -662,7 +662,7 @@
  },
  "strawberry-perfume": {
   "bg": "#F7D0D4",
-  "main": "front",
+  "main": "stack",
   "cutout": {
    "width": 584,
    "height": 584
@@ -670,8 +670,16 @@
   "film": false,
   "views": [
    {
-    "id": "front",
-    "label": "Lid label"
+    "id": "lid",
+    "label": "Lid"
+   },
+   {
+    "id": "open",
+    "label": "Open jar"
+   },
+   {
+    "id": "stack",
+    "label": "Jars together"
    },
    {
     "id": "label",
@@ -681,7 +689,7 @@
  },
  "white-oud-perfume": {
   "bg": "#EBD8AE",
-  "main": "front",
+  "main": "stack",
   "cutout": {
    "width": 584,
    "height": 584
@@ -689,8 +697,16 @@
   "film": false,
   "views": [
    {
-    "id": "front",
-    "label": "Lid label"
+    "id": "lid",
+    "label": "Lid"
+   },
+   {
+    "id": "open",
+    "label": "Open jar"
+   },
+   {
+    "id": "stack",
+    "label": "Jars together"
    },
    {
     "id": "label",
@@ -700,7 +716,7 @@
  },
  "midnight-brew-perfume": {
   "bg": "#DDC6B5",
-  "main": "front",
+  "main": "stack",
   "cutout": {
    "width": 584,
    "height": 584
@@ -708,8 +724,16 @@
   "film": false,
   "views": [
    {
-    "id": "front",
-    "label": "Lid label"
+    "id": "lid",
+    "label": "Lid"
+   },
+   {
+    "id": "open",
+    "label": "Open jar"
+   },
+   {
+    "id": "stack",
+    "label": "Jars together"
    },
    {
     "id": "label",
