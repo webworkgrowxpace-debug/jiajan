@@ -5,6 +5,7 @@ import { limit, phone10, receiptToken, sameSecret } from './common.js'
 import { fromJson, query, row, value, withLock } from './db.js'
 import { courier } from './delivery.js'
 import { sendCustomerOrderEmail } from './mailer.js'
+import { receivedPayment } from './razorpay.js'
 import { settings } from './settings.js'
 import { statusFromCourier } from './shiprocket.js'
 import { orderLink, siteUrl } from './site.js'
@@ -108,6 +109,51 @@ export async function markPaid(razorpayOrderId, paymentId, signature = null) {
     [paymentId, signature, id],
   )
   return orderById(id)
+}
+
+/** Asks Razorpay if the money for an order is there, and marks the order. Gives the paid order, or null. */
+export async function findPayment(razorpayOrderId) {
+  const paymentId = await receivedPayment(settings, razorpayOrderId)
+  return paymentId ? markPaid(razorpayOrderId, paymentId) : null
+}
+
+const askAgainAt = new Map() // Razorpay order id -> when to ask about it again
+let checkingPayments = false
+let nextPaymentCheck = 0
+
+/**
+ * Finds payments the site was not told about: the customer paid in a UPI app and the shop page was closed meanwhile.
+ * New orders are asked about once a minute, older ones twice an hour, for three days.
+ */
+async function checkPayments() {
+  if (checkingPayments || Date.now() < nextPaymentCheck || !settings.RAZORPAY_KEY_ID || !settings.RAZORPAY_KEY_SECRET) return
+  checkingPayments = true
+  try {
+    const waiting = await query(
+      `SELECT razorpay_order_id AS id, created_at > NOW() - INTERVAL 30 MINUTE AS is_new FROM orders
+       WHERE payment_mode = 'prepaid' AND payment_status = 'pending' AND razorpay_order_id IS NOT NULL
+       AND created_at > NOW() - INTERVAL 3 DAY ORDER BY id DESC LIMIT 500`,
+    )
+    const ids = new Set(waiting.map((o) => o.id))
+    for (const id of askAgainAt.keys()) if (!ids.has(id)) askAgainAt.delete(id)
+
+    const due = waiting.filter((o) => Date.now() >= (askAgainAt.get(o.id) ?? 0)).slice(0, 20)
+    for (const { id, is_new: isNew } of due) {
+      if (closing) return
+      askAgainAt.set(id, Date.now() + (isNew ? 50_000 : 30 * 60_000))
+      try {
+        if (await findPayment(id)) await sendConfirmations()
+      } catch (err) {
+        // Razorpay is down or too busy: the next round tries again. Any other answer is about this one order only.
+        if (!err.status || err.status === 401 || err.status === 429 || err.status >= 500) throw err
+        askAgainAt.set(id, Infinity)
+        console.error(`JiaJan payment check for ${id}:`, err.message)
+      }
+    }
+  } finally {
+    checkingPayments = false
+    nextPaymentCheck = Date.now() + 10_000 // a rush of orders must not become a rush of questions
+  }
 }
 
 // ---------------------------------------------------------------- messages
@@ -254,13 +300,14 @@ function inBackground(what, job) {
 }
 
 /**
- * Work that no customer waits for: messages that are still unsent and parcels on their way.
+ * Work that no customer waits for: messages that are still unsent, payments nobody told us about and parcels on their way.
  * Runs after every order, once a minute, and with visits, because the host stops the server when nobody visits.
  */
 export function catchUp({ now = false } = {}) {
   if (!now && Date.now() - lastLook < 30_000) return
   lastLook = Date.now()
   inBackground('messages', sendConfirmations)
+  inBackground('payment check', checkPayments)
   inBackground('parcel check', checkParcels)
 }
 

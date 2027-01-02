@@ -96,6 +96,7 @@ Photos that you upload in Admin are kept in the database, so an update never del
    - **Secret:** Same string as `RAZORPAY_WEBHOOK_SECRET`
    - **Active Events:** Check **`payment.captured`**
 2. The Razorpay account is shared with Mama Coco, so keep the Mama Coco webhook and add this one as a second webhook. Each site ignores payments that are not its own (JiaJan orders start with `JJ-`, Mama Coco orders with `MC-`).
+3. The site also asks Razorpay by itself, once a minute, about online orders that are not paid yet (for three days). So an order becomes paid even if the webhook is missing, as long as the payment shows as **Captured** in Razorpay.
 
 ---
 

@@ -7,7 +7,7 @@ import { shippingSettings } from '../catalog.js'
 import { transaction, value } from '../db.js'
 import { quoteDelivery, readCart } from '../delivery.js'
 import { Reply, stop } from '../http.js'
-import { catchUp, findOrder, markPaid, orderById, orderOut } from '../orders.js'
+import { catchUp, findOrder, findPayment, markPaid, orderById, orderOut } from '../orders.js'
 import { createRazorpayOrder } from '../razorpay.js'
 import { currentUser, signIn } from '../session.js'
 import { settings } from '../settings.js'
@@ -114,11 +114,16 @@ const paymentStart = (order, registered = false) => ({
 })
 
 /** The same request came again, for example after a lost connection or a double tap. */
-function answerWithFirst(order) {
+async function answerWithFirst(order) {
   if (order.status === 'cancelled') stop(409, 'This order was cancelled. Please order again.', { startAgain: true })
-  if (order.paymentMode === 'prepaid' && order.paymentStatus !== 'paid') return paymentStart(order)
+  let done = order
+  if (order.paymentMode === 'prepaid' && order.paymentStatus !== 'paid') {
+    // The money may be there already, when the page was closed right after paying. Nobody should pay twice.
+    done = await findPayment(order.razorpayOrderId).catch((err) => { console.error(`JiaJan payment check for #${order.orderNumber}:`, err.message) })
+    if (!done) return paymentStart(order)
+  }
   catchUp({ now: true })
-  return { ok: true, alreadyDone: true, order: orderOut(order) }
+  return { ok: true, alreadyDone: true, order: orderOut(done) }
 }
 
 async function deliveryFor(cart, rules, pin, isCod) {
