@@ -22,6 +22,13 @@ export function Footer() {
       <nav className="wrap footer-policies" aria-label="Help and policies">
         {POLICIES.map((p) => <Link key={p.path} to={p.path}>{p.name}</Link>)}
       </nav>
+      <div className="wrap">
+        <a className="footer-credit" href="https://growxpace.com/" target="_blank" rel="noopener">
+          Powered by
+          <img src="/img/growxpace-mark.svg" alt="" width="28" height="28" loading="lazy" />
+          <img src="/img/growxpace.webp" alt="GrowXpace" width="114" height="24" loading="lazy" />
+        </a>
+      </div>
     </footer>
   )
 }

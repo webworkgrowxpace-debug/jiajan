@@ -24,7 +24,7 @@ JiaJan makes herbal lip colour, soaps, hair care, bath care, solid perfume and h
 
 ## Capabilities and Constraints
 
-- Business: JiaJan, Thottungal House, Chelamattom, Okkal P.O., Perumbavoor 683550. Phone and WhatsApp 7558888422 (poster 10).
+- Business: JiaJan, Thottungal House, Chelamattom, Okkal P.O., Perumbavoor 683550. Phone and WhatsApp 7558888145 (since 2 January 2027; poster 10 still prints 7558888422, which is Mama Coco's).
 - Herbal Lip & Cheek Tint, five shades: Classic Red, Dusty Rose, Redwood, Velvet Red, Wild Ruby. Square glass jar, gold lid, 8 g. On 19 December 2026 the owner asked to take Dusty Rose, Redwood and Wild Ruby off the site, because there is no photo of them.
   - Redwood and Velvet Red: MRP ₹200, printed on their labels.
   - Classic Red: MRP ₹200, printed on the label in the photos supplied on 19 December 2026. Before that the site showed "Ask the price".

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { HOUSE, RANGES, hasPhoto, photoFirst } from '../data/catalog'
+import { HOUSE, LIP_GROUPS, RANGES, hasPhoto, photoFirst } from '../data/catalog'
 import { FIRST, FRONT_SIZES, STAGE } from '../data/stage'
 import { useBag } from '../lib/bag'
 import { useCatalog } from '../lib/catalogStore'
@@ -242,14 +242,17 @@ function Shades() {
     <section className="shades wrap" aria-labelledby="shades-title" data-product>
       <div className="shades-list">
         <h2 id="shades-title">Find your shade</h2>
-        <div role="group" aria-label="Shade">
-          {shades.map((shade) => (
-            <button key={shade.slug} type="button" aria-pressed={shade.slug === product.slug} style={{ '--shade': shade.color }} onClick={() => setSlug(shade.slug)}>
-              <i aria-hidden="true" />
-              {shade.name}
-            </button>
-          ))}
-        </div>
+        {LIP_GROUPS.map(({ id, name, has }) => shades.some(has) && (
+          <div key={id} role="group" aria-labelledby={`shades-${id}`}>
+            <p id={`shades-${id}`} className="meta">{name}</p>
+            {shades.filter(has).map((shade) => (
+              <button key={shade.slug} type="button" aria-pressed={shade.slug === product.slug} style={{ '--shade': shade.color }} onClick={() => setSlug(shade.slug)}>
+                <i aria-hidden="true" />
+                {shade.name}
+              </button>
+            ))}
+          </div>
+        ))}
       </div>
       <div className="shades-photo" key={product.slug}>
         <Shot product={product} view="open" sizes="(min-width: 900px) 42vw, 100vw" />

@@ -1,5 +1,5 @@
 import { useCallback, useRef, useState } from 'react'
-import { RANGES, photoFirst } from '../data/catalog'
+import { LIP_GROUPS, RANGES, photoFirst } from '../data/catalog'
 import { useBag } from '../lib/bag'
 import { useCatalog } from '../lib/catalogStore'
 import { fullName, priceLabel, whatsappLink } from '../lib/order'
@@ -60,13 +60,13 @@ export function ProductPage({ product, onBag }) {
   const [copied, setCopied] = useState(false)
   const handleSummary = useCallback((s) => setReviewSummary(s), [])
   const { count } = useBag()
-  const { shades: SHADES, inRange } = useCatalog()
+  const { inRange } = useCatalog()
   const rail = useRef(null)
   const variant = product.variants.find((v) => v.sku === sku) || product.variants[0]
   const range = RANGES.find((r) => r.id === product.range)
   const related = photoFirst(inRange(product.range)).filter((p) => p.slug !== product.slug)
   const question = whatsappLink(`Hello JiaJan, I have a question about ${fullName(product)} (${variant.weight}).`)
-  const shades = product.range === 'lips'
+  const shades = product.range === 'lips' ? inRange('lips').filter(LIP_GROUPS.find((group) => group.has(product)).has) : []
 
   const waShareUrl = buildWhatsAppShareUrl(product, variant)
 
@@ -123,9 +123,9 @@ export function ProductPage({ product, onBag }) {
             <Price product={product} variant={variant} /> <span>{variant.weight}, {product.type}</span>
           </p>
 
-          {shades && (
+          {shades.length > 1 && (
             <nav className="shade-links" aria-label="Other shades">
-              {SHADES.map((shade) => (
+              {shades.map((shade) => (
                 <Link key={shade.slug} to={`/product/${shade.slug}`} style={{ '--shade': shade.color }} aria-label={shade.name} title={shade.name} aria-current={shade.slug === product.slug ? 'true' : undefined} />
               ))}
             </nav>

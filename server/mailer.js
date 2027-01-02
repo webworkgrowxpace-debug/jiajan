@@ -56,7 +56,7 @@ ${rows}
 <tr><td style="padding:10px 0;border-top:2px solid #2b1613;font-size:16px;font-weight:700;">Total</td><td style="padding:10px 0;border-top:2px solid #2b1613;text-align:right;font-size:16px;font-weight:700;">&#8377;${total}</td></tr>
 </table>
 <p style="margin:22px 0 0;"><a href="${e(orderUrl)}" style="display:inline-block;background:#5e3523;color:#ffffff;text-decoration:none;padding:12px 22px;border-radius:6px;font-weight:600;font-size:14px;">View Order &amp; Track Parcel</a></p>
-<p style="margin:22px 0 0;font-size:12px;color:#8a726a;">Handmade in small batches in Perumbavoor, Kerala. Need help? Reply on WhatsApp +91 75588 88422.</p>
+<p style="margin:22px 0 0;font-size:12px;color:#8a726a;">Handmade in small batches in Perumbavoor, Kerala. Need help? WhatsApp +91 75588 88145.</p>
 </div></body></html>`
 }
 

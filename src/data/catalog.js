@@ -6,9 +6,9 @@ import MEDIA from './media.json' with { type: 'json' }
 export const HOUSE = {
   brand: 'JiaJan',
   motto: 'Nature in Home',
-  phoneDisplay: '75588 88422',
-  phoneHref: '+917558888422',
-  whatsappNumber: '917558888422',
+  phoneDisplay: '75588 88145',
+  phoneHref: '+917558888145',
+  whatsappNumber: '917558888145',
   addressLines: ['Thottungal House, Chelamattom', 'Okkal P.O., Perumbavoor 683550'],
 }
 
@@ -20,6 +20,14 @@ export const RANGES = [
   { id: 'bath', name: 'Face & bath', text: 'Face wash and shower gels', cloth: '#57459A' },
   { id: 'perfume', name: 'Solid perfume', text: 'Pocket-sized fragrance balms', cloth: '#8F6238' },
   { id: 'home', name: 'Hands & home', text: 'Hand wash, dishes and laundry', cloth: '#2A5D70' },
+]
+
+const isBalm = (product) => product.kind === 'balm' || /balm/i.test(product.type)
+
+// Lips & cheeks holds two kinds of jar, which are always shown apart.
+export const LIP_GROUPS = [
+  { id: 'tints', name: 'Lip & cheek tints', has: (product) => !isBalm(product) },
+  { id: 'balms', name: 'Lip balms', has: isBalm },
 ]
 
 const OUTSIDE = 'For external use only. Keep away from eyes.'

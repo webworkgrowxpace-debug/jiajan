@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { RANGES, photoFirst } from '../data/catalog'
+import { LIP_GROUPS, RANGES, photoFirst } from '../data/catalog'
 import { useCatalog } from '../lib/catalogStore'
 import { lowest } from '../lib/order'
 import { navigate } from '../lib/router'
@@ -40,6 +40,9 @@ export function Shop({ category, focusSearch }) {
   const found = photoFirst(products).filter((product) => words.every((word) => searchable(product).includes(word)))
   const shown = found.filter((product) => category === 'all' || product.range === category).sort(SORTS[sort])
   const elsewhere = found.length - shown.length
+  const groups = (category === 'lips' ? LIP_GROUPS : [{ id: 'all', has: () => true }])
+    .map((group) => ({ ...group, list: shown.filter(group.has) }))
+    .filter((group) => group.list.length > 0)
 
   return (
     <div className="wrap shop">
@@ -73,11 +76,16 @@ export function Shop({ category, focusSearch }) {
         {words.length > 0 && ` for “${query.trim()}”`}
       </p>
 
-      {shown.length > 0 && (
-        <ul className="grid">
-          {shown.map((product) => <ProductCard key={product.slug} product={product} />)}
-        </ul>
-      )}
+      <div className={groups.length > 1 ? 'shop-groups' : undefined}>
+        {groups.map(({ id, name, list }) => (
+          <section key={id} className="shop-group" aria-labelledby={name && `group-${id}`}>
+            {name && <h2 id={`group-${id}`}>{name}</h2>}
+            <ul className="grid">
+              {list.map((product) => <ProductCard key={product.slug} product={product} />)}
+            </ul>
+          </section>
+        ))}
+      </div>
       {shown.length === 0 && (
         <div className="empty">
           <p>Nothing here matches “{query.trim()}”.</p>

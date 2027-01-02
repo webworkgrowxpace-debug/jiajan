@@ -106,7 +106,7 @@ export function createCourier(env, saved = {}) {
         billing_state: order.state || 'Kerala',
         billing_country: 'India',
         billing_email: order.email || 'orders@jiajan.in',
-        billing_phone: String(order.phone || '').replace(/\D/g, '').slice(-10) || '7558888422',
+        billing_phone: String(order.phone || '').replace(/\D/g, '').slice(-10) || '7558888145',
         shipping_is_billing: true,
         order_items: (order.items || []).map((it) => ({
           name: cut(`${it.name} (${it.weight})`, 150),
